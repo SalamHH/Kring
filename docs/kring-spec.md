@@ -320,6 +320,7 @@ Platforms: iOS and Android via Expo (decided 2026-11-15: iOS only for the M1 int
 **Push** when the incident matches AND is **severe** AND the first police message is ≤ 30 min old at detection AND the first message time is inside the place's time window AND the place has fewer than 3 pushes today. Otherwise it goes to the digest. Updates to a thread never re-push.
 
 - (decided 2026-11-13) «At detection» means when the worker first stored the event (`events.ingested_at`, added in M1). «Today» for the 3-push limit is the calendar day in the device's tz, as for the time window.
+- (decided 2026-12-02, #19) **One push per device.** When several places on the same device qualify for a push for the same incident, the device gets one push, for the qualifying place nearest the incident (on a tie, the oldest place). The other places still count the incident as matched. A place at its daily limit, or outside its time window, doesn't block the push: it goes to the next nearest place that qualifies.
 
 **Severe** (v1 heuristic, tune in beta): category in {Brann, Voldshendelse, Savnet, Redning, Ulykke} OR text contains any of: `kniv, skudd, skyt, våpen, eksplosjon, evakuer, ran, trusselsituasjon, gissel`. Category Trafikk is severe only if the text contains `alvorlig skadd, omkommet, påkjørt barn`. Both keyword lists match case-insensitively at the start of a word, so stems work («skyt» → skyting) but «ran» does not match inside «brannvesenet» (decided 2026-11-12).
 
@@ -699,7 +700,7 @@ Decided 2026-11-15 (M1 step 9):
     - `dry_run`: logged, not sent.
   - **`sent_at`** is when Expo accepted the push. Step 13 measures latency to it.
   - **Time windows** are half-open: 08:00–16:00 includes 08:00 and excludes 16:00.
-  - **One push per place:** a device with two matching places gets one push per place, as §6.2 says. Only district notices are once per device (D2).
+  - **One push per device** (decided 2026-12-02, #19): a device with several qualifying places gets one push per incident, for the nearest one (§6.2). District Savnet notices are also once per device, to the oldest qualifying place (D2). Both lock the device row while deciding.
   - **Distances in the title** are rounded to 50 m under 1 km, and to 100 m above, written «1,2 km».
   - **Dry run** (`KRING_PUSH_DRY_RUN`, on by default) logs pushes instead of sending them. Render turns it off. Push tokens are never logged.
 - Digest job: Sundays 18:00 in the device's tz. Per place: matched (7 days), severe, imprecise_nearby. Always send, even if zero («Rolig uke»).

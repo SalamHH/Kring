@@ -23,7 +23,7 @@ services:
     runtime: python
     plan: 0.5c-512mb
     region: frankfurt
-    branch: m1
+    branch: main
     rootDir: backend
     buildCommand: uv sync --locked --no-dev
     # Both services run the migrations; alembic/env.py serialises them with an advisory lock.
@@ -49,7 +49,7 @@ services:
     runtime: python
     plan: 0.5c-512mb
     region: frankfurt
-    branch: m1
+    branch: main
     rootDir: backend
     buildCommand: uv sync --locked --no-dev
     preDeployCommand: uv run --no-sync alembic upgrade head
