@@ -12,13 +12,13 @@ These are the smallest paid instance types; Render renamed «starter». Prices a
 
 ## First deploy
 
-1. Push the branch the Blueprint deploys (`m1` during M1):
+1. Push the branch the Blueprint deploys (`main` since the end of M1; `m1` during M1):
 
    ```bash
-   git push -u origin m1
+   git push origin main
    ```
 
-2. In the Render dashboard: **New → Blueprint**, connect the GitHub repo, and pick branch `m1`. Render reads `render.yaml`, lists the three resources and asks you to confirm.
+2. In the Render dashboard: **New → Blueprint**, connect the GitHub repo, and pick branch `main`. Render reads `render.yaml`, lists the three resources and asks you to confirm.
 3. Wait for both services to go live. The database starts empty, so the worker's first cycle reads the last quarter from Politiloggen and geocodes every Oslo and Akershus thread. That takes a few minutes. Watch for its `ingest LastQuarter: …` log line.
 4. Check it:
 
@@ -38,7 +38,7 @@ A push to the Blueprint's branch redeploys both services (`autoDeployTrigger` de
 - **Worker:** the new worker starts about 60 s before the old one gets SIGTERM. It logs `another worker holds the ingestion lock; waiting for it` and starts its first cycle once the old one has stopped (`KRING_WORKER_WAIT_FOR_LOCK=true`). A cycle that the SIGTERM interrupts is rolled back and redone by the new worker, so no cycle runs twice.
 - The rate limits are kept in memory, so they reset on every API deploy.
 
-After M1 is merged, change `branch: m1` to `branch: main` in `render.yaml` for both services.
+Since the end of M1 (2 Dec 2026) both services deploy from `main`. Work happens on a milestone branch and reaches production when its PR is merged into `main`.
 
 ## Rolling back
 
