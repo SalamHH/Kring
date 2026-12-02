@@ -5,8 +5,10 @@
      who gets a push, insert a `notifications` row per push (status `pending`) *before* sending,
      and mark the event handled.
    - The unique key (place, event, kind) means a (place, event) pair is never pushed twice, across
-     cycles and restarts.
-   - Normal events go to every matched place (§8.5) that passes the §6.2 push rules.
+     cycles and restarts. «Once per device» is checked with the device row locked.
+   - Severe events go to the matched places (§8.5) that pass the §6.2 push rules, at most one per
+     device, to the device's nearest qualifying place (ties: the oldest). The device row is locked
+     while that is decided (decided 2026-12-02, #19).
    - District-wide Savnet notices go to places in the district that follow Savnet, at most one per
      device, to the device's oldest qualifying place. The device row is locked while that is
      decided (D2). Other district notices are never pushed.
@@ -90,6 +92,15 @@ class NotifyResult:
 
 def _window(v: Any) -> dict[str, Any]:
     return v if isinstance(v, dict) else json.loads(v)
+
+
+def _by_device(places: list[Any]) -> dict[Any, list[Any]]:
+    """Group place rows by device, keeping their order. Devices come in sorted order, so two
+    notifiers lock device rows in the same order."""
+    out: dict[Any, list[Any]] = {}
+    for p in places:
+        out.setdefault(p.device_id, []).append(p)
+    return dict(sorted(out.items(), key=lambda kv: str(kv[0])))
 
 
 class Notifier:
@@ -203,12 +214,6 @@ class Notifier:
         ).first()
         return row[0] if row else None
 
-    async def _devices(self, conn: AsyncConnection, ids: list[Any]) -> dict[Any, Any]:
-        rows = await conn.execute(
-            text("SELECT id, tz, push_token FROM devices WHERE id = ANY(:ids)"), {"ids": ids}
-        )
-        return {r.id: r for r in rows}
-
     async def _plan_event(
         self, conn: AsyncConnection, e: Any, now: datetime, res: NotifyResult
     ) -> list[Outgoing]:
@@ -217,10 +222,67 @@ class Notifier:
         places = await places_for_event(conn, e.id)
         if not places:
             return []
-        devices = await self._devices(conn, list({p.device_id for p in places}))
+        body = push_body(
+            category=e.category,
+            is_active=e.is_active,
+            precision_tier=e.precision_tier,
+            geocode_method=e.geocode_method,
+            geocode_match=e.geocode_match,
+            area=e.area,
+            municipality=e.municipality,
+            district=e.district,
+        )
         out: list[Outgoing] = []
+        for device_id, device_places in _by_device(places).items():
+            # #19: once per device, at its nearest qualifying place (ties: the oldest).
+            device_places.sort(key=lambda p: (p.distance_m, p.created_at, str(p.id)))
+            o = await self._once_per_device(
+                conn,
+                e,
+                device_id,
+                device_places,
+                now,
+                res,
+                lambda p: (
+                    push_title(category=e.category, distance_m=p.distance_m, place_label_text=p.label),
+                    body,
+                ),
+            )
+            if o:
+                out.append(o)
+        return out
+
+    async def _once_per_device(
+        self,
+        conn: AsyncConnection,
+        e: Any,
+        device_id: Any,
+        places: list[Any],
+        now: datetime,
+        res: NotifyResult,
+        text_for: Callable[[Any], tuple[str, str]],
+    ) -> Outgoing | None:
+        """Push e to the first place in `places` (all on one device) that passes the push rules,
+        unless the device already has a push for e. The notifications key is per place, so «once
+        per device» is checked here, with the device row locked (D2, #19)."""
+        d = (
+            await conn.execute(
+                text("SELECT id, tz, push_token FROM devices WHERE id = :d FOR UPDATE"), {"d": device_id}
+            )
+        ).one()
+        already = (
+            await conn.execute(
+                text("""
+                    SELECT 1 FROM notifications n JOIN places p ON p.id = n.place_id
+                    WHERE n.event_id = :e AND n.kind = 'push' AND p.device_id = :d
+                """),
+                {"e": e.id, "d": device_id},
+            )
+        ).first()
+        if already:
+            res.skip("already pushed")
+            return None
         for p in places:
-            d = devices[p.device_id]
             facts = self._facts(e, p, d.tz, d.push_token, await self._pushes_today(conn, p.id, now, d.tz))
             reason = self._why_not(facts)
             if reason:
@@ -228,22 +290,11 @@ class Notifier:
                 continue
             nid = await self._insert(conn, p.id, e.id, now)
             if nid is None:
-                res.skip("already pushed")
                 continue
             res.planned += 1
-            title = push_title(category=e.category, distance_m=p.distance_m, place_label_text=p.label)
-            body = push_body(
-                category=e.category,
-                is_active=e.is_active,
-                precision_tier=e.precision_tier,
-                geocode_method=e.geocode_method,
-                geocode_match=e.geocode_match,
-                area=e.area,
-                municipality=e.municipality,
-                district=e.district,
-            )
-            out.append(Outgoing(nid, d.push_token, title, body, e.id, str(p.id)))
-        return out
+            title, body = text_for(p)
+            return Outgoing(nid, d.push_token, title, body, e.id, str(p.id))
+        return None
 
     async def _plan_district(
         self, conn: AsyncConnection, e: Any, now: datetime, res: NotifyResult
@@ -266,43 +317,14 @@ class Notifier:
                 {"district": e.district or e.municipality},
             )
         ).all()
-        by_device: dict[Any, list[Any]] = {}
-        for r in rows:
-            by_device.setdefault(r.device_id, []).append(r)
+        title = district_title(category=e.category, district=e.district or e.municipality)
         out: list[Outgoing] = []
-        for device_id, places in by_device.items():
-            # Lock the device: the notifications key is per place, so «once per device» is
-            # checked here (D2).
-            d = (
-                await conn.execute(
-                    text("SELECT id, tz, push_token FROM devices WHERE id = :d FOR UPDATE"), {"d": device_id}
-                )
-            ).one()
-            already = (
-                await conn.execute(
-                    text("""
-                        SELECT 1 FROM notifications n JOIN places p ON p.id = n.place_id
-                        WHERE n.event_id = :e AND n.kind = 'push' AND p.device_id = :d
-                    """),
-                    {"e": e.id, "d": device_id},
-                )
-            ).first()
-            if already:
-                res.skip("already pushed")
-                continue
-            for p in places:  # oldest first
-                facts = self._facts(e, p, d.tz, d.push_token, await self._pushes_today(conn, p.id, now, d.tz))
-                reason = self._why_not(facts)
-                if reason:
-                    res.skip(reason)
-                    continue
-                nid = await self._insert(conn, p.id, e.id, now)
-                if nid is None:
-                    continue
-                res.planned += 1
-                title = district_title(category=e.category, district=e.district or e.municipality)
-                out.append(Outgoing(nid, d.push_token, title, DISTRICT_BODY, e.id, str(p.id)))
-                break
+        for device_id, places in _by_device(rows).items():  # each device's places, oldest first
+            o = await self._once_per_device(
+                conn, e, device_id, places, now, res, lambda _p: (title, DISTRICT_BODY)
+            )
+            if o:
+                out.append(o)
         return out
 
     # --- 2. deliver ---------------------------------------------------------------------------

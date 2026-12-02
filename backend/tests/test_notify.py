@@ -127,7 +127,9 @@ class Env:
         push: bool = True,
         knr: str = "0301",
         created: datetime | None = None,
+        north_m: float = 0,
     ) -> uuid.UUID:
+        """A place at CENTER, or north_m metres north of it (events are placed from CENTER)."""
         pid = uuid.uuid4()
         await self.db.execute(
             text("""
@@ -137,7 +139,8 @@ class Env:
                         ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, :r, :c,
                         CAST(:tw AS jsonb), :push, :knr, :created)
             """),
-            {"id": pid, "d": device, "label": label, "lat": CENTER[0], "lon": CENTER[1], "r": radius,
+            {"id": pid, "d": device, "label": label, "lat": CENTER[0] + north_m / 111_320, "lon": CENTER[1],
+             "r": radius,
              "c": categories or ["Vold", "Brann", "Savnet", "Ro og orden"],
              "tw": json.dumps(window or {"all": True}), "push": push, "knr": knr,
              "created": created or self.now - timedelta(days=1)},
@@ -299,7 +302,7 @@ async def test_fourth_severe_event_in_a_day_is_not_pushed(env: Env) -> None:
     # The next calendar day in Oslo has room again; the limit is per place.
     env.now = oslo(17, 0, 1)
     await env.event()
-    other = await env.place(device, label="Annet sted")
+    other = await env.place(await env.device(), label="Annet sted")
     await env.run()
     assert len(env.expo.messages) == 5
     assert {m["data"]["place_id"] for m in env.expo.messages[3:]} == {str(pid), str(other)}
@@ -403,17 +406,45 @@ async def test_only_severe_matched_events_in_the_places_categories_push(env: Env
     assert res.events == 5 and res.planned == 0 and env.expo.messages == []
 
 
-async def test_every_matched_place_of_a_device_gets_its_own_push(env: Env) -> None:
-    # §6.2 / §8.7 as written: the key is (place, event). Only district notices are once per device.
+async def test_a_device_gets_one_push_at_its_nearest_matching_place(env: Env) -> None:
+    # Decided 2026-12-02 (#19): once per device, like district notices (D2), at the nearest place.
     device = await env.device()
-    await env.place(device, label="Hjemme")
-    await env.place(device, label="Skolen")
+    await env.place(device, label="Hjemme", north_m=-400, created=env.now - timedelta(days=10))
+    skolen = await env.place(device, label="Skolen", created=env.now - timedelta(days=2))
+    other = await env.device()
+    jobben = await env.place(other, label="Jobben")
+    eid = await env.event()
+    res = await env.run()
+    assert res.planned == 2
+    by_token = {m["to"]: m for m in env.expo.messages}
+    assert by_token[await env.token(device)]["title"] == "Brann ca. 150 m fra Skolen"
+    assert by_token[await env.token(device)]["data"] == {"event_id": eid, "place_id": str(skolen)}
+    assert by_token[await env.token(other)]["data"]["place_id"] == str(jobben)
+
+    # Run again (as after a restart): still once per device.
+    await env.db.execute(text("UPDATE events SET notified_at = NULL WHERE id = :e"), {"e": eid})
+    res = await env.run()
+    assert len(env.expo.messages) == 2 and res.skipped.get("already pushed") == 2
+
+
+async def test_equally_near_places_push_at_the_oldest(env: Env) -> None:
+    device = await env.device()
+    hjemme = await env.place(device, label="Hjemme", created=env.now - timedelta(days=10))
+    await env.place(device, label="Skolen", created=env.now - timedelta(days=2))
     await env.event()
     await env.run()
-    assert sorted(m["title"] for m in env.expo.messages) == [
-        "Brann ca. 150 m fra Hjemme",
-        "Brann ca. 150 m fra Skolen",
-    ]
+    assert [m["data"]["place_id"] for m in env.expo.messages] == [str(hjemme)]
+
+
+async def test_the_push_goes_to_the_nearest_place_that_qualifies(env: Env) -> None:
+    device = await env.device()
+    await env.place(device, label="Skolen", window=SKOLE_WINDOW)
+    await env.place(device, label="Hjemme", north_m=-400)
+    env.now = oslo(16, 20, 0)  # outside Skolen's window
+    await env.event()
+    res = await env.run()
+    assert [m["title"] for m in env.expo.messages] == ["Brann ca. 550 m fra Hjemme"]
+    assert res.skipped.get("outside time window") == 1
 
 
 # --- district-wide notices (D2) ------------------------------------------------------------

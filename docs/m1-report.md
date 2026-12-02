@@ -79,7 +79,7 @@ That is 3 pushes over about 8 place-weeks, or about 0.4 per place per week. No p
 
 ## Open issues for M2 and later
 
-- **#19 (decision):** one push per place or per device when two places on the same device match an incident. Today it is one per place.
+- **#19 (decided 2026-12-02):** one push per device when several of its places match an incident, for the nearest place (spec §6.2). Built after this report; production gets it with the next deploy.
 - **Render branch:** both services still deploy from `m1`. After this merge, change `branch: m1` to `branch: main` in `render.yaml` (docs/deploy.md).
 - **Next TestFlight build:** it carries the location purpose string for Apple's warning ITMS-90683. That fix is in `app.json` but not yet uploaded.
 - **#44:** swipe row of recent incidents on the place card, and a 30-day list per place. The design is decided; two open questions are in the issue.
