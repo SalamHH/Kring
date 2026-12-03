@@ -1,4 +1,4 @@
-"""Anonymous devices (§8.6): register, update, and delete everything (GDPR erase, §8.8)."""
+"""Anonymous devices (§8.6): register, read, update, and delete everything (GDPR erase, §8.8)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Request, Response
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 from sqlalchemy import text
 
 from app.api.deps import CurrentDevice, Session, hash_secret
@@ -41,13 +41,19 @@ class DeviceIn(BaseModel):
 
 
 class DeviceUpdate(DeviceIn):
-    """Only the fields sent are changed. push_token and platform may be sent as null to clear them."""
+    """Only the fields sent are changed. push_token and platform may be sent as null to clear them.
 
-    @field_validator("tz")
+    alert_push and digest_push are the device-wide push switches (D4): strict booleans, never null.
+    """
+
+    alert_push: StrictBool | None = None
+    digest_push: StrictBool | None = None
+
+    @field_validator("tz", "alert_push", "digest_push")
     @classmethod
-    def _tz_not_null(cls, v: str | None) -> str | None:
+    def _not_null(cls, v: object) -> object:
         if v is None:
-            raise ValueError("tz cannot be null")
+            raise ValueError("cannot be null")
         return v
 
 
@@ -57,10 +63,14 @@ class Registered(BaseModel):
 
 
 class DeviceOut(BaseModel):
+    """The device as the settings screen needs it. The push token itself is never returned."""
+
     device_id: uuid.UUID
     platform: Platform | None
     tz: str
     has_push_token: bool
+    alert_push: bool
+    digest_push: bool
 
 
 @router.post("", status_code=201, response_model=Registered)
@@ -93,11 +103,26 @@ async def register(request: Request, session: Session, body: DeviceIn | None = N
 async def _device_out(session: Session, device_id: uuid.UUID) -> DeviceOut:
     row = (
         await session.execute(
-            text("SELECT id, platform, tz, push_token IS NOT NULL AS has FROM devices WHERE id = :id"),
+            text("""
+                SELECT id, platform, tz, push_token IS NOT NULL AS has, alert_push, digest_push
+                FROM devices WHERE id = :id
+            """),
             {"id": device_id},
         )
     ).one()
-    return DeviceOut(device_id=row.id, platform=row.platform, tz=row.tz, has_push_token=row.has)
+    return DeviceOut(
+        device_id=row.id,
+        platform=row.platform,
+        tz=row.tz,
+        has_push_token=row.has,
+        alert_push=row.alert_push,
+        digest_push=row.digest_push,
+    )
+
+
+@router.get("/me", response_model=DeviceOut)
+async def get_me(device: CurrentDevice, session: Session) -> DeviceOut:
+    return await _device_out(session, device.id)
 
 
 @router.put("/me", response_model=DeviceOut)

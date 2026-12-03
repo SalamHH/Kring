@@ -12,6 +12,9 @@
    - District-wide Savnet notices go to places in the district that follow Savnet, at most one per
      device, to the device's oldest qualifying place. The device row is locked while that is
      decided (D2). Other district notices are never pushed.
+   - A device with its device-wide switch `alert_push` off (Settings, M2 D4) gets no push, for
+     severe events or district notices, and no row: turning the switch back on never sends an old
+     event. The place's own `push` switch must be on too.
    - An event first seen more than `push_late_after_s` after it was stored (the worker died between
      ingest and notify) is marked handled without a push (decided 2026-11-14).
 2. **Deliver**: send to Expo in batches of ≤ 100, and record each ticket on its row (`sent` with the
@@ -263,13 +266,18 @@ class Notifier:
         text_for: Callable[[Any], tuple[str, str]],
     ) -> Outgoing | None:
         """Push e to the first place in `places` (all on one device) that passes the push rules,
-        unless the device already has a push for e. The notifications key is per place, so «once
-        per device» is checked here, with the device row locked (D2, #19)."""
+        unless the device already has a push for e or has alert pushes off (M2 D4). The
+        notifications key is per place, so «once per device» is checked here, with the device row
+        locked (D2, #19)."""
         d = (
             await conn.execute(
-                text("SELECT id, tz, push_token FROM devices WHERE id = :d FOR UPDATE"), {"d": device_id}
+                text("SELECT id, tz, push_token, alert_push FROM devices WHERE id = :d FOR UPDATE"),
+                {"d": device_id},
             )
         ).one()
+        if not d.alert_push:
+            res.skip("alert push off")
+            return None
         already = (
             await conn.execute(
                 text("""

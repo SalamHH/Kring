@@ -739,6 +739,7 @@ Decided 2026-12-02 (M2):
   - **`sent_at`** is when Expo accepted the push. Step 13 measures latency to it.
   - **Time windows** are half-open: 08:00–16:00 includes 08:00 and excludes 16:00.
   - **One push per device** (decided 2026-12-02, #19): a device with several qualifying places gets one push per incident, for the nearest one (§6.2). District Savnet notices are also once per device, to the oldest qualifying place (D2). Both lock the device row while deciding.
+  - **The device switch** (decided 2026-12-03, M2 step 1): a device with `alert_push` off gets no push, for severe incidents or district Savnet notices, and no `notifications` row, so turning it on again never sends an old incident.
   - **Distances in the title** are rounded to 50 m under 1 km, and to 100 m above, written «1,2 km».
   - **Dry run** (`KRING_PUSH_DRY_RUN`, on by default) logs pushes instead of sending them. Render turns it off. Push tokens are never logged.
 - Digest job: Sundays 18:00 in the device's tz. Per place: matched (7 days), severe, imprecise_nearby. Always send, even if zero («Rolig uke»).

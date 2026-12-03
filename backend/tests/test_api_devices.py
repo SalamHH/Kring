@@ -83,6 +83,8 @@ async def test_register_then_update_token(client: httpx.AsyncClient, db: AsyncCo
         "platform": "ios",
         "tz": "Europe/London",
         "has_push_token": True,
+        "alert_push": True,
+        "digest_push": True,
     }
     row = (await db.execute(text("SELECT * FROM devices WHERE id = :id"), {"id": device_id})).one()
     assert row.push_token == "ExponentPushToken[abc]" and row.tz == "Europe/London"
@@ -105,7 +107,7 @@ async def test_register_without_body(client: httpx.AsyncClient) -> None:
 )
 async def test_wrong_or_missing_secret_is_401(client: httpx.AsyncClient, headers: dict[str, str]) -> None:
     await register(client)
-    for method in ("PUT", "DELETE"):
+    for method in ("GET", "PUT", "DELETE"):
         r = await client.request(method, "/v1/devices/me", headers=headers, json={"tz": "Europe/Oslo"})
         assert r.status_code == 401, (method, r.text)
         assert r.headers["WWW-Authenticate"] == "Bearer"
@@ -128,6 +130,11 @@ async def test_another_devices_secret_does_not_work_after_delete(client: httpx.A
         {"push_token": ""},
         {"push_token": "x" * 256},
         {"colour": "red"},
+        {"alert_push": None},
+        {"digest_push": None},
+        {"alert_push": "false"},
+        {"digest_push": 0},
+        {"alert_push": "yes"},
     ],
 )
 async def test_invalid_update_is_422_json(client: httpx.AsyncClient, body: dict[str, object]) -> None:
@@ -135,6 +142,69 @@ async def test_invalid_update_is_422_json(client: httpx.AsyncClient, body: dict[
     r = await client.put("/v1/devices/me", headers=auth(secret), json=body)
     assert r.status_code == 422, r.text
     assert r.json()["error"] == "invalid_request" and r.json()["details"]
+
+
+# --- the device-wide push switches (M2 step 1, D4) -----------------------------------------
+
+
+async def switches(db: AsyncConnection, device_id: str) -> tuple[bool, bool]:
+    row = (
+        await db.execute(
+            text("SELECT alert_push, digest_push FROM devices WHERE id = :id"), {"id": device_id}
+        )
+    ).one()
+    return row.alert_push, row.digest_push
+
+
+async def test_push_switches_round_trip(client: httpx.AsyncClient, db: AsyncConnection) -> None:
+    device_id, secret = await register(client, platform="ios")
+    assert await switches(db, device_id) == (True, True)  # both on for a new device
+
+    r = await client.put("/v1/devices/me", headers=auth(secret), json={"alert_push": False})
+    assert r.status_code == 200, r.text
+    assert (r.json()["alert_push"], r.json()["digest_push"]) == (False, True)  # digest_push left out
+    assert await switches(db, device_id) == (False, True)
+
+    r = await client.put("/v1/devices/me", headers=auth(secret), json={"digest_push": False})
+    assert await switches(db, device_id) == (False, False)  # alert_push left out: still off
+
+    r = await client.put(
+        "/v1/devices/me", headers=auth(secret), json={"alert_push": True, "digest_push": True}
+    )
+    assert (r.json()["alert_push"], r.json()["digest_push"]) == (True, True)
+    assert await switches(db, device_id) == (True, True)
+
+
+async def test_a_switch_change_leaves_the_other_fields(
+    client: httpx.AsyncClient, db: AsyncConnection
+) -> None:
+    device_id, secret = await register(client, platform="ios", push_token="ExponentPushToken[keep]")
+    await client.put("/v1/devices/me", headers=auth(secret), json={"tz": "Europe/London"})
+    await client.put("/v1/devices/me", headers=auth(secret), json={"digest_push": False})
+    row = (await db.execute(text("SELECT * FROM devices WHERE id = :id"), {"id": device_id})).one()
+    assert (row.push_token, row.platform, row.tz) == ("ExponentPushToken[keep]", "ios", "Europe/London")
+    assert (row.alert_push, row.digest_push) == (True, False)
+
+
+async def test_get_me_returns_the_settings_and_never_the_token(client: httpx.AsyncClient) -> None:
+    device_id, secret = await register(client, platform="ios", push_token="ExponentPushToken[secret]")
+    await client.put("/v1/devices/me", headers=auth(secret), json={"digest_push": False})
+    r = await client.get("/v1/devices/me", headers=auth(secret))
+    assert r.status_code == 200, r.text
+    assert r.json() == {
+        "device_id": device_id,
+        "platform": "ios",
+        "tz": "Europe/Oslo",
+        "has_push_token": True,
+        "alert_push": True,
+        "digest_push": False,
+    }
+    assert "ExponentPushToken" not in r.text and "push_token" not in r.json()
+
+
+async def test_push_switches_cannot_be_set_at_registration(client: httpx.AsyncClient) -> None:
+    r = await client.post("/v1/devices", json={"alert_push": False})
+    assert r.status_code == 422
 
 
 async def test_secret_is_stored_as_sha256(client: httpx.AsyncClient, db: AsyncConnection) -> None:
