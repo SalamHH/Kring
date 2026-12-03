@@ -116,6 +116,10 @@ The worker logs the real run once a day as `retention: deleted …`.
 
 APNs credentials (the push key, certificate and profile) are stored on the EAS project `@salamhh/kring`, not here. `eas credentials` shows them.
 
+## Which branch is live
+
+Both services deploy `main` (`render.yaml`, and **Settings → Build & Deploy → Branch** in the dashboard). The deploy records Render writes to GitHub (`gh api repos/SalamHH/Kring/deployments`) still say ref `m1`, commit `c150421`, even for deploys of `main`, so don't go by them. To see what is live, list the routes with `curl -s https://kring-api.onrender.com/openapi.json`, or look at the deploy's commit under the service's **Events**.
+
 ## Known limits (M1)
 
 - **One web instance.** The rate limits are per process and in memory. A shared limit is M4 (§14).
