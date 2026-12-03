@@ -273,8 +273,11 @@ async def test_queries_can_use_the_gist_indexes(db: AsyncConnection) -> None:
         **rules.category_params(["Brann"]),
         "since": LONG_AGO,
     }
-    plan = "\n".join(r[0] for r in await db.execute(text("EXPLAIN " + rules.NEAR_SQL), params))
-    assert "events_geom_gix" in plan, plan
+    for until in (None, datetime.now(UTC)):  # the digest bounds the window at the end (M2 step 2)
+        plan = "\n".join(
+            r[0] for r in await db.execute(text("EXPLAIN " + rules.NEAR_SQL), {**params, "until": until})
+        )
+        assert "events_geom_gix" in plan, plan
     plan = "\n".join(
         r[0]
         for r in await db.execute(

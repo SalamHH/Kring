@@ -139,8 +139,8 @@ async def test_notifications_unique_per_place_event_kind(db: AsyncConnection) ->
     await db.execute(text(EVENT_SQL), {"id": "evt-1", "severity": "severe"})
     sql = "INSERT INTO notifications (place_id, event_id, kind) VALUES (:p, 'evt-1', :k)"
     await db.execute(text(sql), {"p": params["id"], "k": "push"})
-    await db.execute(text(sql), {"p": params["id"], "k": "digest"})
     await assert_rejected(db, sql, p=params["id"], k="push")
+    await assert_rejected(db, sql, p=params["id"], k="digest")  # digests are in digest_sends (D10)
 
 
 async def test_ingest_state_is_single_row(db: AsyncConnection) -> None:

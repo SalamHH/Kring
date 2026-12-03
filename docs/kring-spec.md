@@ -662,6 +662,7 @@ WHERE :e_category = ANY (p.categories)
 | `GET /v1/places/{id}/events?days=30` | Matched + imprecise-nearby events with distance and tier. |
 | `GET /v1/events/{id}` | Event with all messages, point, uncertainty, tier, method. |
 | `POST /v1/events/{id}/feedback` | «Feil plassering?» (body: place_id). |
+| `GET /v1/digest` | The latest weekly digest window that has ended, per covered place (added in M2). |
 | `GET /v1/health` | Liveness + last successful poll time. |
 
 Decided 2026-11-14 (M1 step 3):
@@ -717,6 +718,7 @@ Decided 2026-11-15 (M1 step 9):
 
 Decided 2026-12-02 (M2):
 - **Push switches (D4).** `PUT /v1/devices/me` also takes `alert_push` and `digest_push` (booleans; a field left out is unchanged). A new `GET /v1/devices/me` returns `{device_id, platform, tz, has_push_token, alert_push, digest_push}` for the settings screen. It never returns the token.
+- **`GET /v1/digest`** (decided 2026-12-03, M2 step 2) returns the latest digest window that has ended for the device, in its tz: `{week, from, to, places: [{place_id, label, radius_m, matched, severe, imprecise_nearby}], totals: {matched, severe, imprecise_nearby}, hidden_traffic}`. `week` is written «2026-W46», as in the push payload. The totals and `hidden_traffic` count distinct incidents, so one incident at two places is one; an incident matched at one place and imprecise nearby at another counts as matched. Only covered places are listed, so `places` is empty without one. A new device sees last week's numbers, whether or not a digest was sent.
 - **Usage counters (D6).** `POST /v1/usage` with `{name}` adds 1 to today's anonymous counter (§8.8, §13). The names are a fixed list (`digest_push_open`, `digest_view`, `incident_open`), and another name gets 422. It needs a device and counts towards its rate limit, so the counters can't be flooded anonymously, but the device is not recorded. The app drops a failed ping; it is never retried or queued.
 
 ## 8.7 Notifications
