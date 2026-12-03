@@ -106,6 +106,14 @@ To check a phone end to end (M1 step 12), send one test push for a real incident
 uv run --no-sync python -m scripts.test_push --send
 ```
 
+To see what the daily retention job (M2 step 4) would delete now, without deleting anything (it rolls back):
+
+```bash
+uv run --no-sync python -m app.retention
+```
+
+The worker logs the real run once a day as `retention: deleted …`.
+
 APNs credentials (the push key, certificate and profile) are stored on the EAS project `@salamhh/kring`, not here. `eas credentials` shows them.
 
 ## Known limits (M1)

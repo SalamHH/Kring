@@ -504,6 +504,62 @@ async def test_other_district_notices_are_never_pushed(env: Env) -> None:
     assert res.events == 2 and res.planned == 0
 
 
+# --- the device-wide switch (M2 step 1, D4) ------------------------------------------------
+
+
+async def set_alert_push(env: Env, device: uuid.UUID, on: bool) -> None:
+    await env.db.execute(text("UPDATE devices SET alert_push = :on WHERE id = :d"), {"on": on, "d": device})
+
+
+async def test_alert_push_off_gives_no_push_and_no_row(env: Env) -> None:
+    await stored_oslo_district(env)
+    device = await env.device()
+    await env.place(device)
+    await set_alert_push(env, device, False)
+    severe = await env.event()
+    savnet = await env.event(scope="distrikt", category="Savnet", distance=None)
+    res = await env.run()
+    assert res.events == 2 and res.planned == 0 and env.expo.messages == []
+    assert res.skipped == {"alert push off": 2}
+    assert await env.notifications(event_id=severe) == [] and await env.notifications(event_id=savnet) == []
+
+
+async def test_turning_alert_push_on_again_sends_only_new_incidents(env: Env) -> None:
+    device = await env.device()
+    pid = await env.place(device)
+    await set_alert_push(env, device, False)
+    old = await env.event()
+    await env.run()
+
+    await set_alert_push(env, device, True)
+    assert (await env.run()).planned == 0  # the old incident was handled: it is never sent
+    env.now += timedelta(minutes=5)
+    new = await env.event()
+    res = await env.run()
+    assert res.planned == 1
+    assert [m["data"] for m in env.expo.messages] == [{"event_id": new, "place_id": str(pid)}]
+    assert await env.notifications(event_id=old) == []
+
+
+async def test_alert_push_off_on_one_device_leaves_the_others(env: Env) -> None:
+    off = await env.device()
+    await env.place(off)
+    await set_alert_push(env, off, False)
+    on = await env.device()
+    await env.place(on)
+    await env.event()
+    await env.run()
+    assert [m["to"] for m in env.expo.messages] == [await env.token(on)]
+
+
+async def test_digest_push_off_does_not_stop_alerts(env: Env) -> None:
+    device = await env.device()
+    await env.place(device)
+    await env.db.execute(text("UPDATE devices SET digest_push = false WHERE id = :d"), {"d": device})
+    await env.event()
+    assert (await env.run()).planned == 1
+
+
 # --- Expo: batches, failures and receipts --------------------------------------------------
 
 

@@ -4,7 +4,7 @@ Calm, place-based alerts from the Norwegian police log (Politiloggen). The full 
 
 ## Current milestone
 
-**M1:** API, matching, push, and the Expo screens Hjem, Nytt sted and Hendelse, plus the Render deploy. The plan, with a checkbox per step, how each one is verified, and the design choices D1–D12, is in [`docs/plans/m1.md`](docs/plans/m1.md). M0 is done: [`docs/m0-report.md`](docs/m0-report.md).
+**M2:** the closed beta: weekly digest, settings, «Slett alle data», the swipe row and 30-day list (#44), the intro screen, a colour and full-screen map, privacy policy, TestFlight external testing, and 20–30 Oslo testers on iPhone. The plan, with a checkbox per step, how each one is verified, and the design choices D1–D16, is in [`docs/plans/m2.md`](docs/plans/m2.md). Work happens on the `m2` branch; Render deploys from `main`, so backend changes reach production when `m2` is merged into `main`. M1 is done: [`docs/m1-report.md`](docs/m1-report.md). M0: [`docs/m0-report.md`](docs/m0-report.md).
 
 ## Board
 

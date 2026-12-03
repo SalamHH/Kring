@@ -80,6 +80,7 @@ NEAR_SQL = f"""
         AND e.geom IS NOT NULL
         AND NOT e.is_control
         AND e.first_message_at >= :since
+        AND (CAST(:until AS timestamptz) IS NULL OR e.first_message_at < :until)
         AND {CATEGORY_SQL}
         AND ST_DWithin(e.geom, {CIRCLE_SQL},
                        :radius + COALESCE((SELECT max(uncertainty_m) FROM events), 0) + {INDEX_MARGIN_M})
@@ -119,24 +120,40 @@ def circle_params(c: Circle) -> dict[str, Any]:
 
 
 async def events_near(
-    conn: AsyncConnection, circle: Circle, app_categories: list[str], since: datetime
+    conn: AsyncConnection,
+    circle: Circle,
+    app_categories: list[str],
+    since: datetime,
+    until: datetime | None = None,
 ) -> list[Any]:
-    """Matched and imprecise-nearby events since `since`, newest first, with distance_m and
-    relation."""
+    """Matched and imprecise-nearby events with a first message from `since` (inclusive) to
+    `until` (exclusive; no end when None), newest first, with distance_m and relation."""
     rows = await conn.execute(
-        text(NEAR_SQL), {**circle_params(circle), **category_params(app_categories), "since": since}
+        text(NEAR_SQL),
+        {**circle_params(circle), **category_params(app_categories), "since": since, "until": until},
     )
     return list(rows)
+
+
+async def hidden_traffic(
+    conn: AsyncConnection,
+    circle: Circle,
+    app_categories: list[str],
+    since: datetime,
+    until: datetime | None = None,
+) -> list[str]:
+    """Ids of the Trafikk events that would match if the circle followed Trafikk: what F3 says is
+    hidden. Empty when Trafikk is already followed."""
+    if "Trafikk" in app_categories:
+        return []
+    near = await events_near(conn, circle, ["Trafikk"], since, until)
+    return [r.id for r in near if r.relation == MATCH]
 
 
 async def hidden_traffic_count(
     conn: AsyncConnection, circle: Circle, app_categories: list[str], since: datetime
 ) -> int:
-    """Trafikk events that would match if the circle followed Trafikk: what F3 says is hidden.
-    0 when Trafikk is already followed."""
-    if "Trafikk" in app_categories:
-        return 0
-    return sum(1 for r in await events_near(conn, circle, ["Trafikk"], since) if r.relation == MATCH)
+    return len(await hidden_traffic(conn, circle, app_categories, since))
 
 
 async def municipality_only_count(

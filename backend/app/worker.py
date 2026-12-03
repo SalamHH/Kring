@@ -15,6 +15,9 @@ Decided 2026-11-12:
   before the old one gets SIGTERM) With `worker_wait_for_lock` set, a second worker instead
   waits for the lock, retrying every `lock_retry_s`, and starts its first cycle once it has it.
 
+After each ingest commit the worker runs the notifier (§8.7), then the weekly digest (M2 step 2),
+then the retention job (§8.8, M2 step 4), which does its work at most once a day.
+
 A cycle that crashes (for example, the database is unreachable) is logged and the loop goes on.
 Politiloggen failures are not crashes: the ingestor records them in ingest_state itself.
 """
@@ -34,11 +37,13 @@ import httpx
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
+from app.digest.sender import DigestSender
 from app.geocode.kartverket import KartverketClient
 from app.ingest.client import PolitiloggenClient
 from app.ingest.ingestor import CycleResult, Ingestor
 from app.notify.expo import ExpoClient
 from app.notify.notifier import Notifier
+from app.retention import Retention
 from app.settings import Settings, get_settings
 
 log = logging.getLogger("app.worker")  # not __main__ under `python -m`
@@ -72,6 +77,8 @@ class Worker:
         wait_for_lock: bool = False,
         lock_retry_s: float = 5.0,
         notifier: Notifier | None = None,
+        digest: DigestSender | None = None,
+        retention: Retention | None = None,
     ) -> None:
         self.engine = engine
         self.ingestor = ingestor
@@ -80,6 +87,8 @@ class Worker:
         self._wait = wait
         self.wait_for_lock = wait_for_lock
         self.notifier = notifier
+        self.digest = digest
+        self.retention = retention
         self.lock_retry_s = lock_retry_s
         self.cycles = 0
 
@@ -93,6 +102,19 @@ class Worker:
                 await self.notifier.run(self.engine)
             except Exception:
                 log.exception("worker: notifier failed")
+        # The digest after the notifier, so a Sunday-evening alert isn't held up behind it. A
+        # failure is logged; a digest still due is planned again next cycle.
+        if self.digest is not None:
+            try:
+                await self.digest.run(self.engine)
+            except Exception:
+                log.exception("worker: digest failed")
+        # Retention last: it can wait. A failure is rolled back, and the next cycle tries again.
+        if self.retention is not None:
+            try:
+                await self.retention.run(self.engine)
+            except Exception:
+                log.exception("worker: retention failed")
         return res
 
     async def run(self, stop: asyncio.Event) -> None:
@@ -187,6 +209,8 @@ async def main(settings: Settings | None = None) -> int:
                 settings.poll_interval_s,
                 wait_for_lock=settings.worker_wait_for_lock,
                 notifier=Notifier(settings, expo),
+                digest=DigestSender(settings, expo),
+                retention=Retention(),
             ).run(stop)
     except AlreadyRunning as e:
         log.error("worker: %s; exiting", e)

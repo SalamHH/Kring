@@ -252,3 +252,33 @@ async def test_the_notifier_runs_after_the_ingest_commit_and_its_failure_is_logg
     assert seen == ["cycle 0", "cycle 1"]
     assert w.cycles == 2  # the failure didn't stop the loop
     assert "notifier failed" in caplog.text and "Expo is down" in caplog.text
+
+
+async def test_the_digest_and_retention_run_after_the_notifier_and_failures_are_logged(
+    engine: AsyncEngine, caplog: pytest.LogCaptureFixture
+) -> None:
+    order: list[str] = []
+
+    class Spy:
+        def __init__(self, name: str, fail: bool = False) -> None:
+            self.name, self.fail = name, fail
+
+        async def run(self, eng: AsyncEngine) -> None:
+            order.append(self.name)
+            if self.fail:
+                raise RuntimeError(f"{self.name} broke")
+
+    stop = asyncio.Event()
+    clock = FakeTime(stop, stop_after=2)
+    ing = FakeIngestor(clock, [1, 1])
+    w = Worker(
+        engine, ing, 60, monotonic=clock.monotonic, wait=clock.wait,
+        notifier=Spy("notifier", fail=True), digest=Spy("digest", fail=True),  # type: ignore[arg-type]
+        retention=Spy("retention", fail=True),  # type: ignore[arg-type]
+    )  # fmt: skip
+    await w.run(stop)
+    # A failure doesn't skip what comes after it, nor fail the cycle.
+    assert order == ["notifier", "digest", "retention"] * 2
+    assert w.cycles == 2
+    assert "digest failed" in caplog.text and "digest broke" in caplog.text
+    assert "retention failed" in caplog.text and "retention broke" in caplog.text
