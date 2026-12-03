@@ -49,9 +49,10 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg } }}>
         <Stack.Screen name="index" />
-        {/* Nytt sted is a full-screen modal: «Avbryt» closes it, and a swipe can't lose the input. */}
-        <Stack.Screen name="place/new" options={{ presentation: 'fullScreenModal' }} />
-        <Stack.Screen name="place/[id]" options={{ presentation: 'fullScreenModal' }} />
+        {/* Every screen is a pushed card, so a swipe from the left edge goes back (#56). On Nytt sted
+            and Rediger sted that drops unsaved changes, as «Avbryt» does. */}
+        <Stack.Screen name="place/new" />
+        <Stack.Screen name="place/[id]" />
         <Stack.Screen name="event/[id]" />
       </Stack>
     </GestureHandlerRootView>
