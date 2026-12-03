@@ -292,6 +292,12 @@ Platforms: iOS and Android via Expo (decided 2026-11-15: iOS only for the M1 int
 
 - (decided 2026-11-13) Places can be created anywhere in Norway. Incidents exist only for the ingested area (Oslo and Akershus in M1), so for a place outside it, Nytt sted says «Vi dekker foreløpig Oslo og Akershus».
 - (decided 2026-11-13) A device can have at most 10 places, to stop abuse. A lower free limit (§11) is a later premium decision.
+- (decided 2026-12-02, M2 D3, D9, D11) **F7, the weekly digest:**
+  - The counts cover the 7 days ending Sunday 18:00 in the device's tz (§8.7). F7's «Europe/Oslo» is the default tz, so for the Oslo beta they are the same. The week is the ISO week of that Sunday.
+  - One digest per device, summing its covered places. Places outside the ingested area are left out, since «rolig» for them would be misleading. District notices are not counted. «Hendelser» in the digest counts matched incidents only; severe and imprecise-nearby are given beside it.
+  - The in-app view is a week screen, opened by «Se hele uken» on Hjem's digest card and by the digest push (§7.3). It lists, per place, the matched, severe and imprecise-nearby counts, and each place opens its 30-day list.
+- (decided 2026-12-02, M2 D4) **F9, push switches:** Settings has two device-wide switches, «Varsler om alvorlige hendelser» and «Ukesammendrag», stored on the server. The per-place push switch stays, and an alert needs both the place's and the device's switch on. The digest switch doesn't depend on the per-place switches.
+- (decided 2026-12-02, M2 D6) **F10** is built in M2, on Hendelse, so the «Feil plassering?» rate in §13 can be measured in the beta.
 
 ## 6.1 Templates
 
@@ -372,6 +378,11 @@ The chosen direction is **A: soft cards**, with deep teal as the accent. The int
   - The status row is the newest matched incident of the last 7 days. Without one, a place under 1 km shows the small-radius note, counting the bydel-tier incidents nearby plus the municipality-only ones (D1): «Ingen gatepresise hendelser denne uken. N hendelser er bare oppgitt med bydel eller kommune og vises ikke i et så lite område.» Otherwise «Rolig siste 7 dager». From 1 km up, the bydel-only incidents are left to the digest, so the card can be calm.
   - «N ny» counts the matched incidents of the last 7 days that haven't been opened on this device. The opened ids stay on the device (a file, kept 30 days) and are never sent.
   - The card's top opens the place's edit screen; the incident row opens Hendelse. District notices from the last 24 h are listed once each, below the cards.
+- (decided 2026-12-02, M2 D1, D2, #44) **Hjem's place cards reach a 30-day list:**
+  - A card's status row becomes a swipe row of the place's matched incidents from the last 7 days, newest first. Its last slide is «Se alle hendelser · Siste 30 dager», which opens the place's 30-day list, a new screen. A card with one incident has a swipe of 2, the incident and that slide, with dots, so every card with incidents reaches the list the same way (D1).
+  - A calm card has a quiet «Se siste 30 dager» link under «Rolig siste 7 dager», and so does the small-radius note (D2).
+- (decided 2026-12-02, M2 D3) **The digest card and the week screen:** the digest card «Ukesammendrag · uke N» has «Se hele uken», which opens the week screen: the week and its dates, then one row per covered place with its matched, severe and imprecise-nearby counts (§6, F7). Each row opens that place's 30-day list. The digest push opens the same screen.
+- (decided 2026-12-02, M2 D5, #42) **Intro screen**, shown once at first launch, before Hjem: «Ingen konto. Ingen sporing. Vi vet ikke hvem du er.», what Kring stores and why (the places you add, and a push token), that alerts come from Politiloggen and Kring is not affiliated with the police, a link to the privacy policy, and «Kom i gang». «Kom i gang» is the consent (§8.8), and the device registers only after it. Devices registered before this screen existed count as having passed it.
 - (decided 2026-11-13) «Del med familien» opens the OS share sheet with the title, time, police text and «Kilde: Politiloggen». There is no app link yet. «Færre slike varsler» opens the place's edit screen with this category highlighted.
 - (decided 2026-11-16, M1 step 11) **Hendelse as built:**
   - The category chip uses the police category for Andre (D5), on severeTint when the incident is severe. The status chip comes from `is_active` and is left out when Politiloggen doesn't say.
@@ -388,6 +399,11 @@ The chosen direction is **A: soft cards**, with deep teal as the accent. The int
 - Never include names, ages, ethnicity or descriptions of people, even if the police text does. Max two lines.
 - (decided 2026-11-13) The body contains no police text, so the rule above holds by construction. It has only place, category, status and precision: «Hølandsgata, Kampen. Brann, pågår. Presisjon: gate.» This replaces the body example above. The full police text is one tap away. A district-wide Savnet notice (§8.3) reads «Savnet i Oslo politidistrikt» / «Politiet ber om tips. Trykk for å lese meldingen.»
 - Digest title: «Uke 46: rolig ved Skolen» or «Uke 46: 4 hendelser rundt stedene dine».
+- (decided 2026-12-02, M2 D9, D11) **Digest copy:**
+  - The week number is the ISO week of the Sunday the digest window ends (§8.7).
+  - Titles: one place, «Uke 46: rolig ved Skolen» or «Uke 46: 2 hendelser ved Skolen»; several places, «Uke 46: rolig rundt stedene dine» or «Uke 46: 4 hendelser rundt stedene dine». «Hendelser» counts matched incidents only, with Norwegian plurals («1 hendelse», «4 hendelser»).
+  - Body: the severe count and the imprecise-nearby count, such as «1 alvorlig. 2 til er bare oppgitt med bydel.», or «Ingen hendelser siste 7 dager.» in a quiet week.
+  - Like a push, it has no police text, so the rule against describing people holds by construction.
 
 ## 7.5 Accessibility
 
@@ -543,6 +559,10 @@ CREATE TABLE devices (
 );
 -- Every request looks the device up by its secret's hash (decided 2026-11-14)
 CREATE UNIQUE INDEX devices_secret_hash_key ON devices (secret_hash);
+-- (decided 2026-12-02, M2 D4; migration 0007) The device-wide push switches (§6 F9).
+-- An alert push needs alert_push and the place's push; the digest needs digest_push only.
+ALTER TABLE devices ADD COLUMN alert_push  BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE devices ADD COLUMN digest_push BOOLEAN NOT NULL DEFAULT true;
 
 CREATE TABLE places (
   id          UUID PRIMARY KEY,
@@ -576,6 +596,20 @@ CREATE TABLE notifications (
   ticket_id  TEXT,
   status     TEXT,
   UNIQUE (place_id, event_id, kind)       -- guarantees no duplicate pushes
+);
+-- (decided 2026-12-02, M2 D10) notifications keeps pushes only: it is keyed per place and
+-- event, and its unique key doesn't hold for a NULL event_id. The unused 'digest' kind is
+-- removed from its CHECK. Digests have their own table, one row per device and ISO week,
+-- inserted before sending as for pushes (§8.7); status and receipts work as for pushes.
+-- The digest's numbers are not stored: GET /v1/digest computes them again for the latest
+-- window that has ended.
+CREATE TABLE digest_sends (
+  device_id  UUID NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+  iso_week   TEXT NOT NULL,                -- such as '2026-W46'
+  sent_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  ticket_id  TEXT,
+  status     TEXT,
+  UNIQUE (device_id, iso_week)            -- guarantees one digest per device and week
 );
 
 CREATE TABLE geocode_cache (
@@ -681,6 +715,10 @@ Decided 2026-11-14 (M1 step 6):
 Decided 2026-11-15 (M1 step 9):
 - **`place_name`** on places: optional, 1–100 characters after trimming. The app sends the label of the chosen search result («Tøyen skole»). `PATCH` may send it as null to clear it; it is not changed when it is left out, also not when `lat` and `lon` change.
 
+Decided 2026-12-02 (M2):
+- **Push switches (D4).** `PUT /v1/devices/me` also takes `alert_push` and `digest_push` (booleans; a field left out is unchanged). A new `GET /v1/devices/me` returns `{device_id, platform, tz, has_push_token, alert_push, digest_push}` for the settings screen. It never returns the token.
+- **Usage counters (D6).** `POST /v1/usage` with `{name}` adds 1 to today's anonymous counter (§8.8, §13). The names are a fixed list (`digest_push_open`, `digest_view`, `incident_open`), and another name gets 422. It needs a device and counts towards its rate limit, so the counters can't be flooded anonymously, but the device is not recorded. The app drops a failed ping; it is never retried or queued.
+
 ## 8.7 Notifications
 
 - Insert into `notifications` BEFORE sending; the unique constraint prevents duplicates across worker restarts.
@@ -704,6 +742,10 @@ Decided 2026-11-15 (M1 step 9):
   - **Distances in the title** are rounded to 50 m under 1 km, and to 100 m above, written «1,2 km».
   - **Dry run** (`KRING_PUSH_DRY_RUN`, on by default) logs pushes instead of sending them. Render turns it off. Push tokens are never logged.
 - Digest job: Sundays 18:00 in the device's tz. Per place: matched (7 days), severe, imprecise_nearby. Always send, even if zero («Rolig uke»).
+  - (decided 2026-12-02, M2 D9, D11) **Digest timing and payload:**
+    - The worker runs the digest every cycle, after the notifier. A device's digest is due from Sunday 18:00 in its tz and is sent up to 6 hours late, so a worker outage at 18:00 is caught up, but never later: there is no Monday-morning digest.
+    - One push per device, for its covered places (§6, F7), counted by the same rules as `GET /v1/places/{id}/events` (§6.2). It is sent when `digest_push` is on, the device has a push token and at least one covered place, and it is sent in a quiet week too. A digest doesn't count towards the 3 pushes a day.
+    - The copy is in §7.4; «Rolig uke» above is replaced by it. Payload data: `{kind: "digest", week}`, and tapping it opens the week screen (§7.3).
 
 ## 8.8 Privacy & security
 
@@ -713,6 +755,14 @@ Decided 2026-11-15 (M1 step 9):
 - One-tap delete (DELETE /v1/devices/me). Retain events (public data) for 13 months; delete inactive devices after 12 months.
 - Map tiles are fetched straight from Kartverket (§8.1), so Kartverket sees the device's IP address and the map area around each place shown. No identifier or label is sent. The privacy policy MUST say so. (Decided 2026-11-14.)
 - Privacy policy MUST explain that place locations are processed to send alerts (legal basis: consent). v2: evaluate on-device matching so the server never sees places.
+- (decided 2026-12-02, M2 D5) **Consent** is given with «Kom i gang» on the intro screen (§7.3), and nothing is sent to the server before it: the device registers only then. It is withdrawn with «Slett alle data». The advice against children's names is a hint under «Navn» in Nytt sted: «Bruk gjerne et kallenavn, ikke barnets navn.»
+- (decided 2026-12-02, M2 D6) **The anonymous usage counts** are a table of daily totals per name (`usage_daily (day, name, count)`, the day in Europe/Oslo), with no device id, through `POST /v1/usage` (§8.6). They count digest opens and incident opens for §13; the other metrics come from the existing tables.
+- (decided 2026-12-02, M2 D7) **The privacy policy and support page** are published with GitHub Pages from `site/` in this repo, at `https://salamhh.github.io/Kring/`, until a real domain in M4 (§15 question 6). The app opens them in an in-app browser, so there is one text. The founder is named as the controller, with a contact address.
+- (decided 2026-12-02, M2 D12) **Retention** is a daily job in the worker, built before the beta because the policy promises it:
+  - devices with no activity for 12 months (`last_seen_at`, or `created_at` when it is NULL) are deleted, with their places, notifications, digest sends and feedback;
+  - events whose last message is older than 13 months are deleted, with their notifications and feedback;
+  - usage counters older than 13 months are deleted.
+  - The deleted counts are logged, and the job runs at most once a day, across restarts.
 
 ## 8.9 Repository layout
 
@@ -811,6 +861,7 @@ Where this section and `presisjonstest.py` disagree (for example the type and un
 - **ASO:** «politilogg», «politiloggen varsel», «varsel nabolag», «skole trygghet». Do not use «politi» in the app name or icon.
 - **SEO (v2):** public pages per bydel with recent incidents and a calm area summary, linking to the app.
 - **Message:** «Rolig oversikt over det som skjer rundt stedene dine.» Never market with fear.
+- (decided 2026-12-02, M2 D8) **The closed beta** recruits through these channels with TestFlight external testing: test information, App Privacy labels, Beta App Review, and a public link capped at 30 testers. No tester emails are collected. The App Store product page (description, promotional text, the ASO keywords above, and «Ingen konto. Ingen sporing. Vi vet ikke hvem du er.») is drafted in M2 and submitted in M4.
 
 # 11. Business model & costs
 
@@ -844,13 +895,22 @@ Where this section and `presisjonstest.py` disagree (for example the type and un
 | «Feil plassering?» rate on opened incidents | < 5 % | Geocoder quality |
 | Ingestion lag (publish → push), p95 | ≤ 2 min | Timeliness |
 
+(decided 2026-12-02, M2 D6) **How the beta measures these:** a read-only report (`backend/scripts/beta_report.py`) over the devices created since the beta started, from the existing tables plus the anonymous daily counters (§8.8):
+- activation: a place created within 30 minutes of the device registering;
+- pushes per active device per week: from `notifications`;
+- push opt-out: devices at least 30 days old with no push token or `alert_push` off, and places with push off;
+- digest open rate: `digest_push_open` counts over digests sent with status ok;
+- D30 retention: from `last_seen_at`;
+- «Feil plassering?» rate: `placement_feedback` rows over `incident_open` counts;
+- ingestion lag: push latency p50/p95, as in the M1 report.
+
 # 14. Roadmap & milestones
 
 | Milestone | Scope | Definition of done |
 |---|---|---|
 | M0 · week 0–1 | Parent interviews (3–5) with the prototype · backend spike: ingest + geocode + DB | Live Oslo ingestion running; Appendix C fixtures green; interview notes summarised. Ingestion covers Oslo + Akershus and runs locally; the Render deploy moves to M1 (decided 2026-11-12). |
 | M1 · week 2–4 | API, matching, push, Expo screens Hjem / Nytt sted / Hendelse | Internal build (TestFlight); push ≤ 2 min end-to-end. Decided 2026-11-15: iOS only for M1 and the M2 beta. The code stays cross-platform, but Android (Firebase/FCM, Google Play) waits. Whether M4 includes Google Play is decided at the end of M3. |
-| M2 · week 5–6 | Digest, settings, delete, privacy policy, store listings | Closed beta with 20–30 Oslo users, on iPhone (decided 2026-11-15). |
+| M2 · week 5–6 | Digest, settings, delete, privacy policy, store listings | Closed beta with 20–30 Oslo users, on iPhone (decided 2026-11-15), through TestFlight external testing with a public link capped at 30 testers; the App Store product page is drafted in M2 and submitted in M4 (decided 2026-12-02, M2 D8). |
 | M3 · week 7–10 | Iterate on metrics; aliases; Akershus municipalities; feedback loop; road-only messages such as «E6 Inng. Trosterud» (decided 2026-11-13: deferred from M1, since they are nearly all Trafikk, which is off by default); a Statens vegvesen DATEX II spike: record a week of road situations next to the police log, check access terms, update rate and Oslo/Akershus coverage, and count how many road-only police threads it could place (decided 2026-11-14) | Metrics in section 13 met or explained. |
 | M4 · after M3 (decided 2026-11-14) | Public launch in the App Store and Google Play, Norway. The goal is thousands of daily users. Scope: the name cleared (§15 question 6); App Review and Play production access; scaling for that load: more than one web instance, a rate limit shared across instances, map tiles and geocode search within Kartverket's terms at that volume, receipt and error alarms, and the app's status banner (§12). | Live in both stores. A load test at 10× the expected daily users passes, with push p95 still ≤ 2 min. The §13 targets are met in the beta. |
 | Later | Family sharing, commuter routes (Vegvesen DATEX II, Entur), MET weather warnings, SEO pages, B2B | Prioritise from beta learnings. |
