@@ -254,7 +254,7 @@ async def test_the_notifier_runs_after_the_ingest_commit_and_its_failure_is_logg
     assert "notifier failed" in caplog.text and "Expo is down" in caplog.text
 
 
-async def test_the_digest_runs_after_the_notifier_and_its_failure_is_logged(
+async def test_the_digest_and_retention_run_after_the_notifier_and_failures_are_logged(
     engine: AsyncEngine, caplog: pytest.LogCaptureFixture
 ) -> None:
     order: list[str] = []
@@ -274,8 +274,11 @@ async def test_the_digest_runs_after_the_notifier_and_its_failure_is_logged(
     w = Worker(
         engine, ing, 60, monotonic=clock.monotonic, wait=clock.wait,
         notifier=Spy("notifier", fail=True), digest=Spy("digest", fail=True),  # type: ignore[arg-type]
+        retention=Spy("retention", fail=True),  # type: ignore[arg-type]
     )  # fmt: skip
     await w.run(stop)
-    assert order == ["notifier", "digest", "notifier", "digest"]  # a notifier failure doesn't skip it
+    # A failure doesn't skip what comes after it, nor fail the cycle.
+    assert order == ["notifier", "digest", "retention"] * 2
     assert w.cycles == 2
     assert "digest failed" in caplog.text and "digest broke" in caplog.text
+    assert "retention failed" in caplog.text and "retention broke" in caplog.text

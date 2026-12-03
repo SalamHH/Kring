@@ -626,6 +626,14 @@ CREATE TABLE ingest_state (
   last_error_at   TIMESTAMPTZ,
   last_error      TEXT
 );
+
+-- (decided 2026-12-03, M2 step 4) The last day (Europe/Oslo) a daily job ran, so the
+-- retention job (§8.8) runs at most once a day, across restarts.
+CREATE TABLE job_runs (
+  job          TEXT PRIMARY KEY,           -- 'retention'
+  last_day     DATE NOT NULL,
+  last_run_at  TIMESTAMPTZ NOT NULL
+);
 ```
 
 ## 8.5 Matching query
@@ -766,6 +774,7 @@ Decided 2026-12-02 (M2):
   - events whose last message is older than 13 months are deleted, with their notifications and feedback;
   - usage counters older than 13 months are deleted.
   - The deleted counts are logged, and the job runs at most once a day, across restarts.
+  - (decided 2026-12-03, M2 step 4) It runs in the worker after the digest. It claims the day (Europe/Oslo) in `job_runs` (§8.4) in the same transaction as the deletions, so a failed run is rolled back, claim included, and retried next cycle. «No activity» is `last_seen_at`, which the API updates at most hourly on any authenticated request. A device that gets pushes but never opens the app is inactive. `python -m app.retention` is a dry run: it prints what would be deleted now and rolls back.
 
 ## 8.9 Repository layout
 
