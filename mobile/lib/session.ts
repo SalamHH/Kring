@@ -8,14 +8,14 @@ import { apiBaseUrl } from './config';
 import { DeviceSession, type SecretStore } from './device';
 
 // AFTER_FIRST_UNLOCK so the secret can be read when a notification is handled with the phone locked.
-const options: SecureStore.SecureStoreOptions = {
+export const secureOptions: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
 };
 
 const secureStore: SecretStore = {
-  get: (key) => SecureStore.getItemAsync(key, options),
-  set: (key, value) => SecureStore.setItemAsync(key, value, options),
-  delete: (key) => SecureStore.deleteItemAsync(key, options),
+  get: (key) => SecureStore.getItemAsync(key, secureOptions),
+  set: (key, value) => SecureStore.setItemAsync(key, value, secureOptions),
+  delete: (key) => SecureStore.deleteItemAsync(key, secureOptions),
 };
 
 export function deviceInfo(): DeviceIn {

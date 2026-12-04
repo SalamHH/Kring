@@ -134,6 +134,19 @@ const strings = {
   'new.loadFailed': 'Fikk ikke hentet stedet.',
   'new.fewerNote': 'Slå av {category} her for å få færre slike varsler.',
 
+  'new.labelPrivacy': 'Bruk gjerne et kallenavn, ikke barnets navn.',
+
+  'intro.title': 'Ingen konto. Ingen sporing. Vi vet ikke hvem du er.',
+  'intro.storedTitle': 'Dette lagrer Kring',
+  'intro.stored':
+    'Stedene du legger til, og en push-token, så vi kan varsle deg om hendelser ved dem. Vi spør ikke om navn, e-post eller telefonnummer, og vi bruker ikke posisjonen din.',
+  'intro.sourceTitle': 'Hvor varslene kommer fra',
+  'intro.source': 'Fra Politiloggen, politiets åpne logg. Kring er ikke tilknyttet politiet.',
+  'intro.policy': 'Les personvernerklæringen',
+  'intro.policyHint': 'Åpner personvernerklæringen i en nettleser',
+  'intro.consent': 'Når du trykker «Kom i gang», registreres telefonen anonymt hos Kring.',
+  'intro.start': 'Kom i gang',
+
   'error.placeLimit': 'Du kan ha opptil 10 steder. Slett et sted for å legge til et nytt.',
   'error.kartverket': 'Kartverket svarer ikke akkurat nå. Prøv igjen om litt.',
   'error.network': 'Ingen forbindelse. Sjekk nettet og prøv igjen.',

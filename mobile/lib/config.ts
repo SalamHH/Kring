@@ -3,6 +3,9 @@ import { Platform } from 'react-native';
 /** The live API on Render (§8.1). */
 export const PRODUCTION_API_URL = 'https://kring-api.onrender.com';
 
+/** The privacy policy, on GitHub Pages from `site/` (D7, §8.8). */
+export const PRIVACY_URL = 'https://salamhh.github.io/Kring/personvern.html';
+
 /**
  * The API base URL.
  * 1. `EXPO_PUBLIC_API_URL`, set per EAS build profile in eas.json or in `.env.local`.

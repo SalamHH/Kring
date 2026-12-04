@@ -14,6 +14,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { useIntroPassed } from '@/lib/intro';
+import { introStore } from '@/lib/introFile';
 import { configureForegroundNotifications } from '@/lib/push';
 import { usePushLinks } from '@/lib/pushLinks';
 import { color } from '@/theme/tokens';
@@ -39,6 +41,9 @@ export default function RootLayout() {
     if (loaded || error) SplashScreen.hideAsync();
   }, [loaded, error]);
 
+  // Until «Kom i gang», only the intro is reachable, so nothing calls the API (D5).
+  const introPassed = useIntroPassed(introStore);
+
   // A tapped push opens Hendelse, once the stack below is rendered.
   usePushLinks(loaded || !!error);
 
@@ -48,12 +53,17 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg } }}>
-        <Stack.Screen name="index" />
-        {/* Every screen is a pushed card, so a swipe from the left edge goes back (#56). On Nytt sted
-            and Rediger sted that drops unsaved changes, as «Avbryt» does. */}
-        <Stack.Screen name="place/new" />
-        <Stack.Screen name="place/[id]" />
-        <Stack.Screen name="event/[id]" />
+        <Stack.Protected guard={!introPassed}>
+          <Stack.Screen name="intro" />
+        </Stack.Protected>
+        <Stack.Protected guard={introPassed}>
+          <Stack.Screen name="index" />
+          {/* Every screen is a pushed card, so a swipe from the left edge goes back (#56). On Nytt sted
+              and Rediger sted that drops unsaved changes, as «Avbryt» does. */}
+          <Stack.Screen name="place/new" />
+          <Stack.Screen name="place/[id]" />
+          <Stack.Screen name="event/[id]" />
+        </Stack.Protected>
       </Stack>
     </GestureHandlerRootView>
   );

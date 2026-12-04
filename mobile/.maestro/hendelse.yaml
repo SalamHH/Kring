@@ -97,9 +97,11 @@ name: Hendelse – seksjoner, del, færre slike varsler og varsel fra distriktet
 # Back to Hjem, then the district notice: the same screen without the map and precision card
 - tapOn:
     id: "event-back"
+# Centred, so the row isn't under the pinned «Legg til sted» when tapped.
 - scrollUntilVisible:
     element: "Fra politidistriktet: Savnet · Oslo politidistrikt, .*"
     direction: DOWN
+    centerElement: true
 - tapOn: "Fra politidistriktet: Savnet · Oslo politidistrikt, .*"
 - extendedWaitUntil:
     visible: "Savnet · Oslo politidistrikt"

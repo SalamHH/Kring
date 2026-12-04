@@ -361,6 +361,9 @@ export function PlaceEditor({ place, highlight }: PlaceEditorProps) {
           ) : (
             <Text maxFontSizeMultiplier={MAX_SCALE.body} style={styles.hint}>{t('new.labelHint', { label: label.trim() || '…' })}</Text>
           )}
+          <Text maxFontSizeMultiplier={MAX_SCALE.body} style={styles.hint} testID="label-privacy">
+            {t('new.labelPrivacy')}
+          </Text>
         </View>
 
         {/* Map and radius */}

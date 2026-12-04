@@ -61,6 +61,14 @@ End-to-end on the iOS Simulator, with the dev build installed and Metro and the 
 npm run test:e2e
 ```
 
+The flows run on the «iPhone 17» simulator unless `--sim` names another. Flows tagged `fresh-install` (the intro, D14) clear the app's data and the simulator's keychain, so they run only on a second simulator, «iPhone 17 E2E», which has its own copy of the dev build and is never anyone's own device:
+
+```bash
+npm run test:e2e -- --sim "iPhone 17 E2E"
+```
+
+On any other simulator those flows are left out, and naming one is refused. To set the E2E simulator up again: `xcrun simctl create "iPhone 17 E2E" com.apple.CoreSimulator.SimDeviceType.iPhone-17 <runtime>`, then `LANG=en_US.UTF-8 npx expo run:ios --device <its UDID> --no-bundler` (CocoaPods fails without a UTF-8 locale). Each intro run registers a new device in the local database, with no places.
+
 - **Component tests** (`__tests__/*.test.tsx`, React Native Testing Library) render a screen in Node with the map, router, API session and push prompt replaced. They check what the screen shows and what it sends, so most of a screen's behaviour is covered without a simulator.
 - **Maestro flows** (`.maestro/`) tap through the real app on the simulator and report each step as text. Flows tagged `helper` are steps the others run (open the dev build, create or delete the test places). On a failure, Maestro saves its logs, the screen hierarchy and a screenshot under `~/.maestro/tests/`.
 - **Test data** (`.maestro/fixtures/`): incidents and a district notice at Kikut in Nordmarka, where real incidents are rare, so `hjem.yaml` and `hendelse.yaml` can check exact rows and texts. The flows create places named «E2E …» and delete them; other places on the device are never touched.
@@ -70,7 +78,8 @@ npm run test:e2e
 - `__tests__/tokens.test.ts` and `strings.test.ts` read the spec itself (§7.1 and Appendix B), so a change on one side only fails here.
 - `__tests__/api.test.ts` runs the API client, device registration and the place, search and preview calls against a mock HTTP server.
 - `__tests__/Home.test.tsx` and `home.test.ts` cover Hjem: every status row, «N ny», the district row, the poll status, navigation and the opened store.
-- `__tests__/PlaceEditor.test.tsx` covers Nytt sted: the defaults, the debounced search, templates, the small-radius note, the coverage note, saving, push only after a save with push on, errors, editing (only changed fields), deleting, and the category pointed out from «Færre slike varsler».
+- `__tests__/Intro.test.tsx` renders the root layout with the real routes on a fake fetch: the intro on first launch, no request before «Kom i gang», registration after it, and Hjem straight away once passed or for a device registered before the intro existed (D5).
+- `__tests__/PlaceEditor.test.tsx` covers Nytt sted: the defaults, the hint against children's names, the debounced search, templates, the small-radius note, the coverage note, saving, push only after a save with push on, errors, editing (only changed fields), deleting, and the category pointed out from «Færre slike varsler».
 - `__tests__/Event.test.tsx` and `event.test.ts` cover Hendelse: every section, a district notice (no map or precision card), an incident without a point, the explanation for each `geocode_method`, each «Hvorfor» case, the share text, «Færre slike varsler», a deleted place, and the push deep link (payload parsing, each notification opened once).
 - `__tests__/places.test.ts` checks the templates against spec §6.1 and the categories against Appendix B, and covers the radius label, the small-radius note, time-window labels, the preview text and the edit diff.
 

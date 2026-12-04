@@ -55,8 +55,10 @@ name: Nytt sted – lage, endre og slette et sted
 - inputText: "E2E Grensen"
 - hideKeyboard
 - assertVisible: "1,0 km"
-- extendedWaitUntil:
-    visible: ".*hendelse.*"
+# The preview is below the map and the name hints, so scroll to it.
+- scrollUntilVisible:
+    element: ".*hendelse.*"
+    direction: DOWN
     timeout: 10000
 - scrollUntilVisible:
     element: "Når: Hverdager 07–17"

@@ -108,6 +108,11 @@ describe('Nytt sted', () => {
     expect(mockApi.preview).not.toHaveBeenCalled();
   });
 
+  it('says under «Navn» not to use a child\'s name (§8.8, D5)', async () => {
+    await show(<PlaceEditor />);
+    expect(screen.getByText('Bruk gjerne et kallenavn, ikke barnets navn.')).toBeOnTheScreen();
+  });
+
   it('searches after a pause, shows the choice and the real preview', async () => {
     await show(<PlaceEditor />);
     mockApi.searchPlaces.mockResolvedValue([TOYEN]);

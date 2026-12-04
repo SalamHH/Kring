@@ -17,7 +17,14 @@ tags:
       visible: "Continue"
     commands:
       - tapOn: "Continue"
+# The dev menu opens by itself once after a fresh install (intro.yaml).
+- runFlow:
+    when:
+      visible: "Toggle element inspector"
+    commands:
+      - tapOn: "Close"
+# Hjem, or the intro on a fresh install (intro.yaml).
 - extendedWaitUntil:
     visible:
-      id: "add-place"
+      id: "add-place|intro-start"
     timeout: 30000
