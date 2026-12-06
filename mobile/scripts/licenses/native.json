@@ -1,0 +1,11 @@
+[
+  { "name": "MapLibre Native", "version": "6.31.0", "license": "BSD-2-Clause", "url": "https://github.com/maplibre/maplibre-native", "textFile": "maplibre-native.txt" },
+  { "name": "Hermes", "version": "260318099.0.5", "license": "MIT", "url": "https://github.com/facebook/hermes", "textFile": "hermes.txt" },
+  { "name": "Folly", "version": "2024.11.18.00", "license": "Apache-2.0", "url": "https://github.com/facebook/folly", "textFile": "folly.txt" },
+  { "name": "Boost", "version": "1.84.0", "license": "BSL-1.0", "url": "https://github.com/boostorg/boost", "textFile": "boost.txt" },
+  { "name": "glog", "version": "0.3.5", "license": "BSD-3-Clause", "url": "https://github.com/google/glog", "textFile": "glog.txt" },
+  { "name": "fmt", "version": "12.1.0", "license": "MIT", "url": "https://github.com/fmtlib/fmt", "textFile": "fmt.txt" },
+  { "name": "double-conversion", "version": "1.1.6", "license": "BSD-3-Clause", "url": "https://github.com/google/double-conversion", "textFile": "double-conversion.txt" },
+  { "name": "fast_float", "version": "8.0.0", "license": "MIT", "url": "https://github.com/fastfloat/fast_float", "textFile": "fast_float.txt" },
+  { "name": "SocketRocket", "version": "0.7.1", "license": "BSD-3-Clause", "url": "https://github.com/facebookincubator/SocketRocket", "textFile": "socketrocket.txt" }
+]

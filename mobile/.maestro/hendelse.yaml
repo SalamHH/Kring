@@ -26,7 +26,8 @@ name: Hendelse – seksjoner, del, færre slike varsler og varsel fra distriktet
 - assertVisible: "Innbrudd"
 - assertVisible: "Pågår"
 - assertVisible: "Innbrudd · Kikutstua"
-- assertVisible: "Kikutstua · \\w+\\. \\d+\\. \\w+\\.? \\d\\d:\\d\\d"
+# Weekday and month as letters: \w misses «ø» in «lør.» and «søn.».
+- assertVisible: "Kikutstua · \\p{L}+\\. \\d+\\. \\p{L}+\\.? \\d\\d:\\d\\d"
 - assertVisible: "Kart: E2E 1 km og hendelsen, ±200 m"
 - assertVisible: "E2E 1 km · 1 km"
 - assertVisible: "Hendelsen · ±200 m"

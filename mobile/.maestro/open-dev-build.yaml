@@ -5,7 +5,9 @@ tags:
   - helper
 ---
 - launchApp
-- openLink: "exp+kring://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"
+# The dev client's floating «Tools» button would sit over Hjem's gear, so it is turned off, as are
+# its onboarding and the menu it opens by itself after an install.
+- openLink: "exp+kring://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081&__expo_disable_fab=1&__expo_disable_onboarding=1&__expo_disable_auto_launch=1"
 # iOS may ask before following the link, and the dev client shows its menu once after an install.
 - runFlow:
     when:

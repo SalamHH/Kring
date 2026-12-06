@@ -175,6 +175,12 @@ describe('Hjem', () => {
     expect(mockPush).toHaveBeenLastCalledWith('/place/new');
   });
 
+  it('opens Innstillinger from the gear in the logo row', async () => {
+    await show();
+    await fireEvent.press(screen.getByRole('button', { name: 'Innstillinger' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/settings');
+  });
+
   it('shows a district notice once (D2)', async () => {
     serve({
       p1: events('p1', [], { district_notices: [NOTICE] }),

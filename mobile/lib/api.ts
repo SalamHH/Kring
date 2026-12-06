@@ -23,6 +23,9 @@ export interface DeviceIn {
   push_token?: string | null;
   platform?: Platform | null;
   tz?: string;
+  /** The device-wide push switches (D4), only with PUT. */
+  alert_push?: boolean;
+  digest_push?: boolean;
 }
 
 export interface DeviceOut {
@@ -30,6 +33,8 @@ export interface DeviceOut {
   platform: Platform | null;
   tz: string;
   has_push_token: boolean;
+  alert_push: boolean;
+  digest_push: boolean;
 }
 
 /** An error response from the API, `{error, message}` (§8.6), or a network failure. */
@@ -75,6 +80,11 @@ export class ApiClient {
   /** POST /v1/devices. Needs no secret. */
   registerDevice(body: DeviceIn = {}): Promise<Registered> {
     return this.request('POST', '/v1/devices', { body, auth: false });
+  }
+
+  /** GET /v1/devices/me: the device and its push switches, for Innstillinger. */
+  getDevice(): Promise<DeviceOut> {
+    return this.request('GET', '/v1/devices/me');
   }
 
   /** PUT /v1/devices/me. Only the fields sent are changed; null clears push_token or platform. */

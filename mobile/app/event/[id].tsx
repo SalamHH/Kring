@@ -94,6 +94,7 @@ export default function EventScreen() {
       <Pressable
         onPress={back}
         accessibilityRole="button"
+        accessibilityLabel={t('event.back')}
         style={({ pressed }) => [styles.back, pressed && styles.pressed]}
         testID="event-back"
       >

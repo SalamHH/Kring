@@ -72,6 +72,8 @@ On any other simulator those flows are left out, and naming one is refused. To s
 - **Component tests** (`__tests__/*.test.tsx`, React Native Testing Library) render a screen in Node with the map, router, API session and push prompt replaced. They check what the screen shows and what it sends, so most of a screen's behaviour is covered without a simulator.
 - **Maestro flows** (`.maestro/`) tap through the real app on the simulator and report each step as text. Flows tagged `helper` are steps the others run (open the dev build, create or delete the test places). On a failure, Maestro saves its logs, the screen hierarchy and a screenshot under `~/.maestro/tests/`.
 - **Test data** (`.maestro/fixtures/`): incidents and a district notice at Kikut in Nordmarka, where real incidents are rare, so `hjem.yaml` and `hendelse.yaml` can check exact rows and texts. The flows create places named «E2E …» and delete them; other places on the device are never touched.
+- `open-dev-build.yaml` opens the dev build with its floating «Tools» button, onboarding and automatic menu turned off (`__expo_disable_fab=1` and friends on the launch link); the button would otherwise cover Hjem's gear.
+- In Maestro's regexes `\w` doesn't match «æøå»; use `\p{L}` for Norwegian words such as «lør.» and «søn.».
 - Maestro can't type «æøå» reliably, so flows search with plain-ASCII queries such as «Grensen 10».
 - The script turns Maestro's usage analytics off (`MAESTRO_CLI_NO_ANALYTICS`).
 
@@ -79,6 +81,8 @@ On any other simulator those flows are left out, and naming one is refused. To s
 - `__tests__/api.test.ts` runs the API client, device registration and the place, search and preview calls against a mock HTTP server.
 - `__tests__/Home.test.tsx` and `home.test.ts` cover Hjem: every status row, «N ny», the district row, the poll status, navigation and the opened store.
 - `__tests__/Intro.test.tsx` renders the root layout with the real routes on a fake fetch: the intro on first launch, no request before «Kom i gang», registration after it, and Hjem straight away once passed or for a device registered before the intro existed (D5).
+- `__tests__/Settings.test.tsx` covers Innstillinger and «Kilder og lisenser»: each switch sends only its own field, a failed save moves it back with an error, the note instead of the switches when push is denied, the version, and the sources and licence texts.
+- `__tests__/licenses.test.ts` checks `assets/licenses.json` against `package.json` and `node_modules`. When it fails after a package change, run `node scripts/licenses.mjs` (it needs `ios/`, from a build or `npx expo prebuild -p ios`) and commit the new file.
 - `__tests__/PlaceEditor.test.tsx` covers Nytt sted: the defaults, the hint against children's names, the debounced search, templates, the small-radius note, the coverage note, saving, push only after a save with push on, errors, editing (only changed fields), deleting, and the category pointed out from «Færre slike varsler».
 - `__tests__/Event.test.tsx` and `event.test.ts` cover Hendelse: every section, a district notice (no map or precision card), an incident without a point, the explanation for each `geocode_method`, each «Hvorfor» case, the share text, «Færre slike varsler», a deleted place, and the push deep link (payload parsing, each notification opened once).
 - `__tests__/places.test.ts` checks the templates against spec §6.1 and the categories against Appendix B, and covers the radius label, the small-radius note, time-window labels, the preview text and the edit diff.

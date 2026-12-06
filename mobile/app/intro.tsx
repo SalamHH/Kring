@@ -4,19 +4,14 @@
  * until the intro is passed.
  */
 import Feather from '@expo/vector-icons/Feather';
-import * as WebBrowser from 'expo-web-browser';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { PRIVACY_URL } from '@/lib/config';
 import { introStore } from '@/lib/introFile';
+import { openPrivacyPolicy } from '@/lib/links';
 import { t } from '@/lib/strings';
 import { MAX_SCALE } from '@/lib/textScale';
 import { color, font, radius, spacing } from '@/theme/tokens';
-
-function openPolicy() {
-  WebBrowser.openBrowserAsync(PRIVACY_URL).catch((e) => console.warn('intro: could not open the policy', e));
-}
 
 export default function Intro() {
   return (
@@ -44,8 +39,9 @@ export default function Intro() {
         </View>
 
         <Pressable
-          onPress={openPolicy}
+          onPress={openPrivacyPolicy}
           accessibilityRole="link"
+          accessibilityLabel={t('intro.policy')}
           accessibilityHint={t('intro.policyHint')}
           style={({ pressed }) => [styles.link, pressed && styles.pressed]}
           testID="intro-policy"
