@@ -108,8 +108,10 @@ export default function Home() {
               newCount={pe ? newCount(pe, isOpened, now) : 0}
               failed={data.failed.has(p.id)}
               now={now}
+              isOpened={isOpened}
               onEdit={() => router.push({ pathname: '/place/[id]', params: { id: p.id } })}
               onOpenIncident={(e) => openEvent(e.id, p.id)}
+              onOpenList={() => router.push({ pathname: '/place/[id]/events', params: { id: p.id } })}
             />
           );
         })}

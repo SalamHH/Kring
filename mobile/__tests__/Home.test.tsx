@@ -3,7 +3,7 @@
  * notice row, the poll status, and navigation. The API session, the router and the opened-file
  * are stand-ins.
  */
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 
 import Home from '@/app/index';
 import type { EventSummary, Notice, PlaceEvents } from '@/lib/home';
@@ -146,12 +146,77 @@ describe('Hjem', () => {
     expect(mockApi.placeEvents).toHaveBeenCalledWith('p1', 7);
   });
 
-  it('shows each status: newest incident, calm, and the small-radius note', async () => {
+  it('shows each status: the swipe row, calm, and the small-radius note', async () => {
     await show();
     expect(screen.getByTestId('incident-e1')).toHaveTextContent(/Brann · Hølandsgata.*Gatenivå.*ca\. 150 m unna · 13:00/);
-    expect(screen.queryByTestId('incident-e0')).not.toBeOnTheScreen();
+    expect(screen.getByTestId('incident-e0')).toHaveTextContent(/Vold · Kampen.*i går 08:00/);
     expect(screen.getByTestId('calm-p2')).toHaveTextContent(/Rolig siste 7 dager$/);
     expect(screen.getByTestId('imprecise-p3')).toHaveTextContent(/3 hendelser er bare oppgitt med bydel/);
+  });
+
+  it('puts the incidents of the last 7 days in the swipe row, newest first, then «Se alle»', async () => {
+    serve({
+      p1: events('p1', [
+        event('e0', 30, { title: 'Vold · Kampen' }),
+        event('e2', 7 * 24 + 1, { title: 'Brann · Gammel' }),
+        event('e1', 1),
+        event('n1', 2, { relation: 'imprecise_nearby', precision_tier: 'bydel' }),
+      ]),
+      p2: events('p2', []),
+      p3: events('p3', []),
+    });
+    await show();
+    const slides = within(screen.getByTestId('swipe-p1')).getAllByRole('button');
+    expect(slides.map((s) => s.props.testID)).toEqual(['incident-e1', 'incident-e0', 'all-p1']);
+    expect(slides.map((s) => s.props.accessibilityLabel)).toEqual([
+      '1 av 3. Brann · Hølandsgata, Gatenivå, ca. 150 m unna, 13:00, ny',
+      '2 av 3. Vold · Kampen, Gatenivå, ca. 150 m unna, i går 08:00, ny',
+      '3 av 3. Se alle hendelser for Hjemme, siste 30 dager',
+    ]);
+    expect(screen.getByTestId('all-p1')).toHaveTextContent(/Se alle hendelser.*Siste 30 dager/);
+    expect(screen.getByTestId('dot-p1-0-on', { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(screen.getByTestId('dot-p1-2', { includeHiddenElements: true })).toBeOnTheScreen();
+  });
+
+  it('marks unopened slides «Ny», and not opened ones', async () => {
+    await act(async () => mockStore.current.markOpened('e0'));
+    await show();
+    expect(within(screen.getByTestId('incident-e1')).getByText('Ny')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('incident-e0')).queryByText('Ny')).not.toBeOnTheScreen();
+    expect(screen.getByTestId('incident-e0').props.accessibilityLabel).not.toMatch(/ny$/);
+  });
+
+  it('gives one incident a swipe of 2 (D1)', async () => {
+    serve({ p1: events('p1', [event('e1', 1)]), p2: events('p2', []), p3: events('p3', []) });
+    await show();
+    const slides = within(screen.getByTestId('swipe-p1')).getAllByRole('button');
+    expect(slides.map((s) => s.props.testID)).toEqual(['incident-e1', 'all-p1']);
+    expect(slides[0].props.accessibilityLabel).toMatch(/^1 av 2\. /);
+  });
+
+  it('moves between slides with the VoiceOver actions', async () => {
+    await show();
+    const first = screen.getByTestId('incident-e1');
+    expect(first.props.accessibilityActions).toEqual([{ name: 'next', label: 'Neste hendelse' }]);
+    expect(screen.getByTestId('all-p1').props.accessibilityActions).toEqual([
+      { name: 'previous', label: 'Forrige hendelse' },
+    ]);
+    await fireEvent(first, 'accessibilityAction', { nativeEvent: { actionName: 'next' } });
+    expect(screen.getByTestId('dot-p1-1-on', { includeHiddenElements: true })).toBeOnTheScreen();
+    await fireEvent(screen.getByTestId('incident-e0'), 'accessibilityAction', { nativeEvent: { actionName: 'previous' } });
+    expect(screen.getByTestId('dot-p1-0-on', { includeHiddenElements: true })).toBeOnTheScreen();
+  });
+
+  it('opens the 30-day list from «Se alle», and from a calm place and the small-radius note (D2)', async () => {
+    await show();
+    await fireEvent.press(screen.getByTestId('all-p1'));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/place/[id]/events', params: { id: 'p1' } });
+    expect(screen.queryByTestId('calm-link-p1')).not.toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('calm-link-p2'));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/place/[id]/events', params: { id: 'p2' } });
+    expect(screen.getByTestId('calm-link-p3')).toHaveTextContent(/^Se siste 30 dager/);
+    await fireEvent.press(screen.getByTestId('calm-link-p3'));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/place/[id]/events', params: { id: 'p3' } });
   });
 
   it('counts «N ny» and lowers it when an incident has been opened', async () => {

@@ -1,7 +1,7 @@
 # M1 step 10 (F4): Hjem with the test data from fixtures/up.sql (run through `npm run test:e2e`).
-# Checks every status row, «N ny» going away after the incident is opened and staying away after
-# a restart, and the district notice opening. It only touches places named «E2E …», so other
-# places on the device stay as they are.
+# Checks every status row, «N ny» going down after an incident is opened and staying down after
+# a restart, and the district notice opening. The swipe row and the 30-day list are in sveip.yaml.
+# It only touches places named «E2E …», so other places on the device stay as they are.
 appId: no.kring.app
 name: Hjem – statusrader, «N ny» og varsel fra distriktet
 ---
@@ -13,12 +13,14 @@ name: Hjem – statusrader, «N ny» og varsel fra distriktet
 
 # Each status row, top to bottom
 - scrollUntilVisible:
-    element: "E2E 1 km, Kikut · 1 km · hele døgnet, 1 ny"
+    element: "E2E 1 km, Kikut · 1 km · hele døgnet, 2 ny"
     direction: UP
-- assertVisible: "Innbrudd · Kikutstua, Gatenivå, ca\\. 700 m unna · \\d\\d:\\d\\d"
+# The swipe row: the newest incident first, «Ny», then e2e-gate2 and «Se alle».
+- assertVisible: "1 av 3\\. Innbrudd · Kikutstua, Gatenivå, ca\\. 700 m unna, \\d\\d:\\d\\d, ny"
 - scrollUntilVisible:
     element: ".*1 hendelse er bare oppgitt med bydel eller kommune og vises ikke i et så lite område\\."
     direction: DOWN
+- assertVisible: "Se hendelser ved E2E liten siste 30 dager"
 - scrollUntilVisible:
     element: "E2E rolig, Kikut · 1 km · hverdager 07–17"
     direction: DOWN
@@ -28,6 +30,7 @@ name: Hjem – statusrader, «N ny» og varsel fra distriktet
       text: ".*Rolig siste 7 dager"
       below: "E2E rolig, Kikut · .*"
     direction: DOWN
+- assertVisible: "Se hendelser ved E2E rolig siste 30 dager"
 
 # The district notice (D2) is listed once and opens
 - scrollUntilVisible:
@@ -40,11 +43,12 @@ name: Hjem – statusrader, «N ny» og varsel fra distriktet
 - tapOn:
     id: "event-back"
 
-# Opening the incident removes «1 ny» …
+# Opening one incident takes «2 ny» down to «1 ny» …
 - scrollUntilVisible:
-    element: "Innbrudd · Kikutstua, Gatenivå, .*"
+    element: "1 av 3\\. Innbrudd · Kikutstua, Gatenivå, .*"
     direction: UP
-- tapOn: "Innbrudd · Kikutstua, Gatenivå, .*"
+    centerElement: true
+- tapOn: "1 av 3\\. Innbrudd · Kikutstua, Gatenivå, .*"
 # (Hendelse itself is checked by hendelse.yaml; the updates are below the map here.)
 - extendedWaitUntil:
     visible:
@@ -53,14 +57,14 @@ name: Hjem – statusrader, «N ny» og varsel fra distriktet
     timeout: 10000
 - tapOn:
     id: "event-back"
-- assertVisible: "E2E 1 km, Kikut · 1 km · hele døgnet"
-- assertNotVisible: "E2E 1 km, Kikut · 1 km · hele døgnet, 1 ny"
+- assertVisible: "E2E 1 km, Kikut · 1 km · hele døgnet, 1 ny"
+- assertVisible: "1 av 3\\. Innbrudd · Kikutstua, Gatenivå, ca\\. 700 m unna, \\d\\d:\\d\\d"
 
 # … also after the app restarts (the opened list is a file on the device)
 - runFlow: open-dev-build.yaml
 - extendedWaitUntil:
-    visible: "E2E 1 km, Kikut · 1 km · hele døgnet"
+    visible: "E2E 1 km, Kikut · 1 km · hele døgnet, 1 ny"
     timeout: 15000
-- assertNotVisible: "E2E 1 km, Kikut · 1 km · hele døgnet, 1 ny"
+- assertNotVisible: "E2E 1 km, Kikut · 1 km · hele døgnet, 2 ny"
 
 - runFlow: hjem-cleanup.yaml

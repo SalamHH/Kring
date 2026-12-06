@@ -13,10 +13,12 @@ name: Hendelse – seksjoner, del, færre slike varsler og varsel fra distriktet
       TEMPLATE: "annet"
       SMALL: "no"
 
+# Centred, so the slide isn't under the pinned «Legg til sted» when tapped.
 - scrollUntilVisible:
-    element: "Innbrudd · Kikutstua, Gatenivå, .*"
-    direction: UP
-- tapOn: "Innbrudd · Kikutstua, Gatenivå, .*"
+    element: "1 av \\d\\. Innbrudd · Kikutstua, Gatenivå, .*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "1 av \\d\\. Innbrudd · Kikutstua, Gatenivå, .*"
 - extendedWaitUntil:
     visible:
       id: "event-title"

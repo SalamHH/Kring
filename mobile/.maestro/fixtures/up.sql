@@ -5,14 +5,12 @@
 --
 --   e2e-gate   Innbrudd, gatenivå (place name «Kikutstua», ±200 m), 700 m north of Kikut: matches a
 --              1 km place, not a 500 m one. Two police updates, for Hendelse's timeline.
+--   e2e-gate2  Tyveri, gatenivå (place name «Kikutveien», ±200 m), 650 m south, 3 hours old: the second
+--              slide in the swipe row of a 1 km place (M2 step 9). Not a 500 m place, and not Jobb.
 --   e2e-bydel  Innbrudd, bydel (place name «Nordmarka», ±2 km), 800 m east: imprecise nearby, for
 --              the small-radius note.
 --   e2e-notice Savnet, district-wide (D2), for «Fra politidistriktet».
 DELETE FROM events WHERE id LIKE 'e2e-%';
-
-INSERT INTO event_messages (event_id, seq, created_at, text)
-SELECT id, 2, first_message_at + interval '3 minutes', 'E2E-test: Ingen er pågrepet.'
-FROM events WHERE id LIKE 'e2e-gate-%';
 DELETE FROM places WHERE label LIKE 'E2E %';
 
 WITH kikut AS (SELECT ST_SetSRID(ST_MakePoint(10.64511, 60.08407), 4326)::geography AS g)
@@ -22,6 +20,11 @@ INSERT INTO events (id, district, municipality, kommunenummer, area, category, s
 SELECT 'e2e-gate-' || :'run', 'Oslo Politidistrikt', 'Oslo', '0301', 'Kikutstua', 'Innbrudd', 'normal',
        now() - interval '5 minutes', now() - interval '5 minutes', true,
        ST_Project(g, 700, 0), 200, 'gate', 'stedsnavn', 'Kikutstua', '{}'::jsonb, 'kommune', now()
+FROM kikut
+UNION ALL
+SELECT 'e2e-gate2-' || :'run', 'Oslo Politidistrikt', 'Oslo', '0301', 'Kikutveien', 'Tyveri', 'normal',
+       now() - interval '3 hours', now() - interval '3 hours', false,
+       ST_Project(g, 650, pi()), 200, 'gate', 'stedsnavn', 'Kikutveien', '{}'::jsonb, 'kommune', now()
 FROM kikut
 UNION ALL
 SELECT 'e2e-bydel-' || :'run', 'Oslo Politidistrikt', 'Oslo', '0301', 'Nordmarka', 'Innbrudd', 'normal',
@@ -37,6 +40,7 @@ FROM kikut;
 INSERT INTO event_messages (event_id, seq, created_at, text)
 SELECT id, 1, first_message_at,
        CASE WHEN scope = 'distrikt' THEN 'E2E-test: Politiet ber om tips om en savnet person.'
+            WHEN category = 'Tyveri' THEN 'E2E-test: En sykkel er stjålet fra en parkeringsplass.'
             ELSE 'E2E-test: Innbrudd i en hytte. Politiet er på stedet.' END
 FROM events WHERE id LIKE 'e2e-%';
 

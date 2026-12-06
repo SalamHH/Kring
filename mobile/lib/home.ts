@@ -1,12 +1,13 @@
 /**
  * Hjem (F4, §7.2–7.3): what each place card shows. No React here, so jest covers it.
  *
- * - The status row is the newest matched incident of the last 7 days; otherwise, for a place
+ * - The status row is the swipe row of matched incidents of the last 7 days, newest first (M2
+ *   step 9, #44); otherwise, for a place
  *   under 1 km, the small-radius note when incidents nearby were given only as a district or
  *   municipality (D1, the *Jobben* card); otherwise «Rolig siste 7 dager».
  * - «N ny» counts matched incidents of the last 7 days not yet opened on this device.
  */
-import { type Place, SMALL_RADIUS_BELOW, windowLabel } from './places';
+import { APP_CATEGORIES, type Place, SMALL_RADIUS_BELOW, windowLabel } from './places';
 import { t } from './strings';
 
 export const HOME_DAYS = 7;
@@ -63,7 +64,7 @@ export interface Health {
 }
 
 export type Status =
-  | { kind: 'incident'; event: EventSummary }
+  | { kind: 'incidents'; events: EventSummary[] }
   | { kind: 'imprecise'; count: number }
   | { kind: 'calm' };
 
@@ -81,8 +82,8 @@ export function recentMatches(pe: PlaceEvents, now: Date): EventSummary[] {
 }
 
 export function placeStatus(place: Pick<Place, 'radius_m'>, pe: PlaceEvents, now: Date): Status {
-  const newest = recentMatches(pe, now)[0];
-  if (newest) return { kind: 'incident', event: newest };
+  const recent = recentMatches(pe, now);
+  if (recent.length > 0) return { kind: 'incidents', events: recent };
   if (place.radius_m < SMALL_RADIUS_BELOW) {
     const imprecise =
       pe.events.filter((e) => e.relation === 'imprecise_nearby' && withinDays(e, now)).length +
@@ -164,4 +165,73 @@ export function districtNotices(all: PlaceEvents[]): Notice[] {
   const byId = new Map<string, Notice>();
   for (const pe of all) for (const n of pe.district_notices) byId.set(n.id, n);
   return [...byId.values()].sort((a, b) => b.first_message_at.localeCompare(a.first_message_at));
+}
+
+// --- The 30-day list (M2 step 9, #44) ------------------------------------------------------
+
+export const LIST_DAYS = 30;
+
+export interface EventGroups {
+  /** Matched, the last 7 days: the ones the swipe row shows. */
+  recent: EventSummary[];
+  /** Matched, 8–30 days ago. */
+  older: EventSummary[];
+  /** Given only as a district, and the district reaches the place (never pushed). */
+  nearby: EventSummary[];
+}
+
+const newestFirst = (a: EventSummary, b: EventSummary) => b.first_message_at.localeCompare(a.first_message_at);
+
+export function eventGroups(pe: PlaceEvents, now: Date): EventGroups {
+  const matched = pe.events.filter((e) => e.relation === 'match').sort(newestFirst);
+  return {
+    recent: matched.filter((e) => withinDays(e, now)),
+    older: matched.filter((e) => !withinDays(e, now)),
+    nearby: pe.events.filter((e) => e.relation === 'imprecise_nearby').sort(newestFirst),
+  };
+}
+
+/** «i dag 08:23», «i går 22:10», «18. nov. 01:40»: the time in the 30-day list. */
+export function longTimeText(iso: string, now: Date): string {
+  const d = new Date(iso);
+  const hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  if (sameDay(d, now)) return `i dag ${hhmm}`;
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (sameDay(d, yesterday)) return `i går ${hhmm}`;
+  return `${d.getDate()}. ${MONTHS[d.getMonth()]} ${hhmm}`;
+}
+
+/**
+ * «7 hendelser innenfor 1 km, 3 alvorlige.», then which incidents the list leaves out:
+ * «Trafikk og planlagte kontroller er skjult.» when only Trafikk is off, the categories followed
+ * when more are off, and «Planlagte trafikkontroller vises ikke.» when all are followed.
+ */
+export function summaryText(place: Pick<Place, 'radius_m' | 'categories'>, matched: EventSummary[]): string {
+  const n = matched.length;
+  const severe = matched.filter((e) => e.severity === 'severe').length;
+  const radius = radiusShort(place.radius_m);
+  const count =
+    n === 0
+      ? t('list.countNone', { radius })
+      : t(n === 1 ? 'list.countOne' : 'list.count', {
+          n,
+          radius,
+          severe: severe === 0 ? t('list.severeNone') : t('list.severe', { n: severe }),
+        });
+  const followed = APP_CATEGORIES.filter((c) => place.categories.includes(c));
+  const off = APP_CATEGORIES.filter((c) => !place.categories.includes(c));
+  const hidden =
+    off.length === 0
+      ? t('list.hiddenNone')
+      : off.length === 1 && off[0] === 'Trafikk'
+        ? t('list.hiddenTraffic')
+        : t('list.hiddenSome', { categories: followed.join(', ') });
+  return `${count} ${hidden}`;
+}
+
+/** «4 hendelser er bare oppgitt med kommune og vises ikke her.» null for none. */
+export function municipalityText(n: number): string | null {
+  if (n <= 0) return null;
+  return n === 1 ? t('list.municipalityOne') : t('list.municipality', { n });
 }

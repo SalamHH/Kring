@@ -1,0 +1,120 @@
+# M2 step 9 (#44, D1, D2): the swipe row on a place card and the 30-day list, with the test data
+# from fixtures/up.sql (run through `npm run test:e2e`). Swipes to the second incident and opens
+# it, opens «Se alle hendelser», opens an incident from the list, and opens the list of the calm
+# «E2E rolig» from «Se siste 30 dager». Only touches places named «E2E …».
+appId: no.kring.app
+name: Sveip og siste 30 dager – hendelsene ved et sted
+---
+- runFlow: open-dev-build.yaml
+- runFlow:
+    file: hjem-place.yaml
+    env:
+      LABEL: "E2E 1 km"
+      TEMPLATE: "annet"
+      SMALL: "no"
+- runFlow:
+    file: hjem-place.yaml
+    env:
+      LABEL: "E2E rolig"
+      TEMPLATE: "jobb"
+      SMALL: "no"
+
+# Swipe to the second incident (e2e-gate2) and open it
+- scrollUntilVisible:
+    element: "1 av 3\\. Innbrudd · Kikutstua, Gatenivå, .*"
+    direction: UP
+    centerElement: true
+- swipe:
+    from: "1 av 3\\. Innbrudd · Kikutstua, Gatenivå, .*"
+    direction: LEFT
+    # A flick: a slow drag shorter than half a slide snaps back, as it does for a finger.
+    duration: 150
+- tapOn: "2 av 3\\. Tyveri · Kikutveien, Gatenivå, ca\\. 650 m unna, .*, ny"
+- extendedWaitUntil:
+    visible:
+      id: "event-title"
+      text: "Tyveri · Kikutveien"
+    timeout: 10000
+- tapOn:
+    id: "event-back"
+- extendedWaitUntil:
+    visible: "E2E 1 km, Kikut · 1 km · hele døgnet, 1 ny"
+    timeout: 10000
+
+# On to «Se alle hendelser», the last slide
+- swipe:
+    from: "2 av 3\\. Tyveri · Kikutveien, .*"
+    direction: LEFT
+    duration: 150
+- tapOn: "3 av 3\\. Se alle hendelser for E2E 1 km, siste 30 dager"
+- extendedWaitUntil:
+    visible:
+      id: "list-summary"
+    timeout: 10000
+- assertVisible: "E2E 1 km"
+- assertVisible: "Kikut · 1 km · hele døgnet"
+- assertVisible: ".*2 hendelser innenfor 1 km, ingen alvorlige\\. Trafikk og planlagte kontroller er skjult\\."
+- assertVisible: "Siste 7 dager"
+# Newest first; the opened one has no «ny».
+- assertVisible: "Innbrudd · Kikutstua, Gatenivå, ca\\. 700 m unna, i dag \\d\\d:\\d\\d, ny"
+- assertVisible:
+    text: "Tyveri · Kikutveien, Gatenivå, ca\\. 650 m unna, i (dag|går) \\d\\d:\\d\\d"
+    below: "Innbrudd · Kikutstua, .*"
+- scrollUntilVisible:
+    element: "I nærheten, bare oppgitt med bydel"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Innbrudd · Nordmarka, Bydel, .*"
+    direction: DOWN
+    centerElement: true
+
+# A row opens Hendelse, and back comes to the list
+- tapOn: "Innbrudd · Nordmarka, Bydel, .*"
+- extendedWaitUntil:
+    visible:
+      id: "event-title"
+      text: "Innbrudd · Nordmarka"
+    timeout: 10000
+- tapOn:
+    id: "event-back"
+- extendedWaitUntil:
+    visible:
+      id: "list-summary"
+    timeout: 10000
+- tapOn:
+    id: "list-back"
+- extendedWaitUntil:
+    visible:
+      id: "add-place"
+    timeout: 10000
+
+# The calm «E2E rolig» links to its list (D2): Jobb follows only Vold and Brann.
+- scrollUntilVisible:
+    element: "Se hendelser ved E2E rolig siste 30 dager"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Se hendelser ved E2E rolig siste 30 dager"
+- extendedWaitUntil:
+    visible: ".*Ingen hendelser innenfor 1 km\\. Viser bare kategoriene du følger: Vold, Brann\\."
+    timeout: 10000
+- assertNotVisible: "Siste 7 dager"
+- assertNotVisible: "I nærheten, bare oppgitt med bydel"
+# «Endre» opens the place
+- tapOn: "Endre E2E rolig"
+- assertVisible: "Endre sted"
+- tapOn: "Avbryt"
+- extendedWaitUntil:
+    visible:
+      id: "list-summary"
+    timeout: 10000
+- tapOn:
+    id: "list-back"
+
+- runFlow:
+    file: hjem-delete.yaml
+    env:
+      LABEL: "E2E 1 km"
+- runFlow:
+    file: hjem-delete.yaml
+    env:
+      LABEL: "E2E rolig"

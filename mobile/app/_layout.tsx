@@ -62,6 +62,7 @@ export default function RootLayout() {
               and Rediger sted that drops unsaved changes, as «Avbryt» does. */}
           <Stack.Screen name="place/new" />
           <Stack.Screen name="place/[id]" />
+          <Stack.Screen name="place/[id]/events" />
           <Stack.Screen name="event/[id]" />
           <Stack.Screen name="settings/index" />
           <Stack.Screen name="settings/licenses" />
