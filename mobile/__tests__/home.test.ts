@@ -158,6 +158,9 @@ describe('OpenedStore', () => {
       this.text = t;
       this.writes++;
     }
+    remove() {
+      this.text = null;
+    }
   }
 
   it('remembers opened incidents across launches', () => {

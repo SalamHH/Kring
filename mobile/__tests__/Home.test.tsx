@@ -118,7 +118,7 @@ async function show() {
 beforeEach(() => {
   jest.useFakeTimers({ now: NOW });
   jest.clearAllMocks();
-  mockStore.current = new OpenedStore({ read: () => null, write: () => {} }, () => NOW.getTime());
+  mockStore.current = new OpenedStore({ read: () => null, write: () => {}, remove: () => {} }, () => NOW.getTime());
   mockApi.health.mockResolvedValue({ status: 'ok', last_success_at: hoursAgo(0.05), age_s: 180 });
   mockApi.listPlaces.mockResolvedValue([HJEMME, SKOLEN, JOBBEN]);
   serve({

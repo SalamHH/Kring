@@ -82,7 +82,7 @@ function setUp({ flag = false, secret = false } = {}) {
     { exists: () => mock.flag, set: () => (mock.flag = true), clear: () => (mock.flag = false) },
     () => mock.secrets.has(SECRET_KEY),
   );
-  mock.opened = new OpenedStore({ read: () => null, write: () => {} });
+  mock.opened = new OpenedStore({ read: () => null, write: () => {}, remove: () => {} });
 }
 
 const routes = {

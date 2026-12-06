@@ -61,7 +61,7 @@ End-to-end on the iOS Simulator, with the dev build installed and Metro and the 
 npm run test:e2e
 ```
 
-The flows run on the «iPhone 17» simulator unless `--sim` names another. Flows tagged `fresh-install` (the intro, D14) clear the app's data and the simulator's keychain, so they run only on a second simulator, «iPhone 17 E2E», which has its own copy of the dev build and is never anyone's own device:
+The flows run on the «iPhone 17» simulator unless `--sim` names another. Flows tagged `fresh-install` (`intro.yaml`, and `slett.yaml` for «Slett alle data», D14) clear the app's data, the simulator's keychain or the whole device, so they run only on a second simulator, «iPhone 17 E2E», which has its own copy of the dev build and is never anyone's own device:
 
 ```bash
 npm run test:e2e -- --sim "iPhone 17 E2E"
@@ -81,6 +81,7 @@ On any other simulator those flows are left out, and naming one is refused. To s
 - `__tests__/api.test.ts` runs the API client, device registration and the place, search and preview calls against a mock HTTP server.
 - `__tests__/Home.test.tsx` and `home.test.ts` cover Hjem: every status row, «N ny», the district row, the poll status, navigation and the opened store.
 - `__tests__/Intro.test.tsx` renders the root layout with the real routes on a fake fetch: the intro on first launch, no request before «Kom i gang», registration after it, and Hjem straight away once passed or for a device registered before the intro existed (D5).
+- `__tests__/Delete.test.tsx` covers «Slett alle data» on the real root layout and a fake server: the server first, then the phone; nothing removed when the request fails; a 401 treated as deleted; and no registration until «Kom i gang».
 - `__tests__/Settings.test.tsx` covers Innstillinger and «Kilder og lisenser»: each switch sends only its own field, a failed save moves it back with an error, the note instead of the switches when push is denied, the version, and the sources and licence texts.
 - `__tests__/licenses.test.ts` checks `assets/licenses.json` against `package.json` and `node_modules`. When it fails after a package change, run `node scripts/licenses.mjs` (it needs `ios/`, from a build or `npx expo prebuild -p ios`) and commit the new file.
 - `__tests__/PlaceEditor.test.tsx` covers Nytt sted: the defaults, the hint against children's names, the debounced search, templates, the small-radius note, the coverage note, saving, push only after a save with push on, errors, editing (only changed fields), deleting, and the category pointed out from «Færre slike varsler».

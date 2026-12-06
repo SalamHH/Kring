@@ -70,7 +70,10 @@ name: Nytt sted – lage, endre og slette et sted
     when:
       visible: "Allow"
     commands:
-      - tapOn: "Allow"
+      # Optional: iOS may close the prompt before the tap lands.
+      - tapOn:
+          text: "Allow"
+          optional: true
 
 # Hjem lists it with the place name, radius and window (other places may come first)
 - scrollUntilVisible:

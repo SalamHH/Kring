@@ -4,7 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 
 import { SECRET_KEY } from './device';
 import { IntroStore } from './intro';
-import { secureOptions } from './session';
+import { secureOptions } from './secureStore';
 
 const file = new File(Paths.document, 'intro-passed');
 

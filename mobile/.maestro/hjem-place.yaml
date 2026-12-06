@@ -43,7 +43,10 @@ tags:
     when:
       visible: "Allow"
     commands:
-      - tapOn: "Allow"
+      # Optional: iOS may close the prompt before the tap lands.
+      - tapOn:
+          text: "Allow"
+          optional: true
 - scrollUntilVisible:
     element: "${LABEL}, Kikut · .*"
     direction: DOWN

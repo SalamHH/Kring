@@ -122,12 +122,14 @@ describe('Innstillinger', () => {
     expect(screen.getByTestId('switch-alert_push')).toBeOnTheScreen();
   });
 
-  it('opens the privacy policy and the licences', async () => {
+  it('opens the privacy policy, the licences and «Slett alle data»', async () => {
     await show();
     await fireEvent.press(screen.getByText('Personvern'));
     expect(mockOpen).toHaveBeenCalledWith('https://salamhh.github.io/Kring/personvern.html');
     await fireEvent.press(screen.getByText('Kilder og lisenser'));
     expect(mockPush).toHaveBeenCalledWith('/settings/licenses');
+    await fireEvent.press(screen.getByText('Slett alle data'));
+    expect(mockPush).toHaveBeenCalledWith('/settings/delete');
   });
 });
 

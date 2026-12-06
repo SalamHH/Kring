@@ -8,6 +8,7 @@ import { useSyncExternalStore } from 'react';
 export interface TextFile {
   read(): string | null;
   write(text: string): void;
+  remove(): void;
 }
 
 const KEEP_MS = 30 * 24 * 3600 * 1000;
@@ -50,6 +51,18 @@ export class OpenedStore {
       this.file.write(JSON.stringify(Object.fromEntries(opened)));
     } catch (e) {
       console.warn('opened: could not save the list', e);
+    }
+    this.version++;
+    this.listeners.forEach((l) => l());
+  }
+
+  /** Forgets every opened incident and removes the file («Slett alle data»). */
+  clear(): void {
+    this.opened = new Map();
+    try {
+      this.file.remove();
+    } catch (e) {
+      console.warn('opened: could not remove the list', e);
     }
     this.version++;
     this.listeners.forEach((l) => l());

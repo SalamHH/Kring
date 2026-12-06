@@ -65,6 +65,7 @@ export default function RootLayout() {
           <Stack.Screen name="event/[id]" />
           <Stack.Screen name="settings/index" />
           <Stack.Screen name="settings/licenses" />
+          <Stack.Screen name="settings/delete" />
         </Stack.Protected>
       </Stack>
     </GestureHandlerRootView>

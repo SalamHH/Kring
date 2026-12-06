@@ -1,7 +1,7 @@
 /**
  * Innstillinger (F9, D4, D7, D15), opened by the gear on Hjem: the two device-wide push switches
  * (or, when iOS doesn't allow Kring to notify, a note and a link to the iOS settings), the privacy
- * policy, sources and licences, and the version with where feedback goes.
+ * policy, sources and licences, «Slett alle data», and the version with where feedback goes.
  */
 import Feather from '@expo/vector-icons/Feather';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -146,6 +146,21 @@ export default function Settings() {
           </Pressable>
         </View>
 
+        <View style={styles.card}>
+          <Pressable
+            onPress={() => router.push('/settings/delete')}
+            accessibilityRole="button"
+            accessibilityLabel={t('settings.deleteAll')}
+            style={({ pressed }) => [styles.navRow, pressed && styles.pressed]}
+            testID="open-delete"
+          >
+            <Text maxFontSizeMultiplier={MAX_SCALE.body} style={[styles.rowTitle, styles.danger, styles.grow]}>
+              {t('settings.deleteAll')}
+            </Text>
+            <Feather name="chevron-right" size={20} color={color.muted} />
+          </Pressable>
+        </View>
+
         <View style={styles.footer}>
           <Text maxFontSizeMultiplier={MAX_SCALE.body} style={styles.detail} testID="version">
             {t('settings.version', {
@@ -189,6 +204,7 @@ const styles = StyleSheet.create({
   stacked: { flexDirection: 'column', alignItems: 'flex-start' },
   navRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 12 },
   rowTitle: { fontFamily: font.body[600], fontSize: 16, color: color.ink },
+  danger: { color: color.severe },
   detail: { fontFamily: font.body[400], fontSize: 13, lineHeight: 18, color: color.muted },
   body: { fontFamily: font.body[400], fontSize: 15, lineHeight: 21, color: color.ink },
   problem: { fontFamily: font.body[500], fontSize: 13, lineHeight: 18, color: color.ink2 },
