@@ -1,9 +1,11 @@
 /**
- * Hjem's data: the device's places, each place's events of the last 7 days, and the poll status.
- * Loaded on focus and on pull-to-refresh. A place whose events fail still shows its card.
+ * Hjem's data: the device's places, each place's events of the last 7 days, the poll status and
+ * the latest weekly digest. Loaded on focus and on pull-to-refresh. A place whose events fail
+ * still shows its card; a digest that fails is left out (the card is hidden).
  */
 import { useCallback, useRef, useState } from 'react';
 
+import type { Digest } from './digest';
 import { errorText } from './errors';
 import { type Health, HOME_DAYS, type PlaceEvents } from './home';
 import type { Place } from './places';
@@ -15,6 +17,7 @@ export interface HomeData {
   events: Record<string, PlaceEvents>;
   failed: Set<string>;
   health: Health | null;
+  digest: Digest | null;
 }
 
 export type HomeState =
@@ -32,6 +35,7 @@ export function useHome(): { state: HomeState; refreshing: boolean; load: (pull?
     if (pull) setRefreshing(true);
     try {
       const healthP = session.call((api) => api.health()).catch(() => null);
+      const digestP = session.call((api) => api.digest()).catch(() => null);
       const places = await session.call((api) => api.listPlaces());
       const results = await Promise.all(
         places.map((p) =>
@@ -41,7 +45,7 @@ export function useHome(): { state: HomeState; refreshing: boolean; load: (pull?
           ),
         ),
       );
-      const health = await healthP;
+      const [health, digest] = await Promise.all([healthP, digestP]);
       if (mine !== run.current) return;
       const events: Record<string, PlaceEvents> = {};
       const failed = new Set<string>();
@@ -49,7 +53,7 @@ export function useHome(): { state: HomeState; refreshing: boolean; load: (pull?
         if (r.pe) events[r.id] = r.pe;
         else failed.add(r.id);
       }
-      setState({ status: 'ok', data: { places, events, failed, health } });
+      setState({ status: 'ok', data: { places, events, failed, health, digest } });
     } catch (e) {
       if (mine !== run.current) return;
       // Keep what is on screen if a refresh fails; show the error only when there is nothing.

@@ -1,6 +1,7 @@
 /**
  * Tapping a push opens Hendelse (F6, §8.7). The payload is `{event_id, place_id}`; a district
- * notice has a place too, the one it was pushed for (D2).
+ * notice has a place too, the one it was pushed for (D2). The weekly digest's payload is
+ * `{kind: "digest", week}`, and it opens the week screen (M2 step 10, D3).
  *
  * Works from a cold start (the tap that launched the app is read once the navigator is up) and
  * from the background (a listener). Each notification is opened once, even when both report it.
@@ -13,6 +14,13 @@ export interface EventLink {
   pathname: '/event/[id]';
   params: { id: string; place?: string };
 }
+
+export interface WeekLink {
+  pathname: '/digest';
+  params: { from: 'push' };
+}
+
+export type PushLink = EventLink | WeekLink;
 
 const EVENT_ID = /^[\w.:-]{1,200}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -27,18 +35,26 @@ export function eventLink(data: unknown): EventLink | null {
   return { pathname: '/event/[id]', params };
 }
 
+/** Where a push's data leads, or null when it isn't one of ours. */
+export function pushLink(data: unknown): PushLink | null {
+  if (data && typeof data === 'object' && (data as Record<string, unknown>).kind === 'digest') {
+    return { pathname: '/digest', params: { from: 'push' } };
+  }
+  return eventLink(data);
+}
+
 /** Notification ids already opened in this JS session. */
 const handled = new Set<string>();
 
-/** Opens the incident of a tapped push. Returns whether it navigated. */
+/** Opens what a tapped push leads to. Returns whether it navigated. */
 export function openResponse(
   response: Notifications.NotificationResponse | null,
-  navigate: (link: EventLink) => void,
+  navigate: (link: PushLink) => void,
 ): boolean {
   if (!response || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return false;
   const id = response.notification.request.identifier;
   if (handled.has(id)) return false;
-  const link = eventLink(response.notification.request.content.data);
+  const link = pushLink(response.notification.request.content.data);
   if (!link) return false;
   handled.add(id);
   navigate(link);
@@ -49,7 +65,7 @@ export function openResponse(
 export function usePushLinks(ready: boolean): void {
   useEffect(() => {
     if (!ready) return;
-    const go = (link: EventLink) => router.push(link);
+    const go = (link: PushLink) => router.push(link);
     // Cold start: the tap that opened the app. Cleared, so a reload doesn't open it again.
     if (openResponse(Notifications.getLastNotificationResponse(), go)) {
       Notifications.clearLastNotificationResponse();

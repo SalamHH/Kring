@@ -238,6 +238,9 @@ describe('the 30-day list', () => {
     expect(summaryText(annet, three)).toBe(
       '3 hendelser innenfor 1 km, 2 alvorlige. Trafikk og planlagte kontroller er skjult.',
     );
+    expect(summaryText(annet, [ev('a', 1), ev('b', 2, { severity: 'normal' })])).toBe(
+      '2 hendelser innenfor 1 km, 1 alvorlig. Trafikk og planlagte kontroller er skjult.',
+    );
     expect(summaryText({ radius_m: 500, categories: [...TEMPLATES.jobb.categories] }, [ev('a', 1, { severity: 'normal' })])).toBe(
       '1 hendelse innenfor 500 m, ingen alvorlige. Viser bare kategoriene du følger: Vold, Brann.',
     );

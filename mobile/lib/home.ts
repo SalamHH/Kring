@@ -217,7 +217,8 @@ export function summaryText(place: Pick<Place, 'radius_m' | 'categories'>, match
       : t(n === 1 ? 'list.countOne' : 'list.count', {
           n,
           radius,
-          severe: severe === 0 ? t('list.severeNone') : t('list.severe', { n: severe }),
+          severe:
+            severe === 0 ? t('list.severeNone') : severe === 1 ? t('list.severeOne') : t('list.severe', { n: severe }),
         });
   const followed = APP_CATEGORIES.filter((c) => place.categories.includes(c));
   const off = APP_CATEGORIES.filter((c) => !place.categories.includes(c));

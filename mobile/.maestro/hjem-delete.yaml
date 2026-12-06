@@ -1,13 +1,13 @@
-# Helper: deletes the place named ${LABEL} at Kikut through Endre sted.
+# Helper: deletes the place named ${LABEL} at ${PLACE} (Kikut if not given) through Endre sted.
 appId: no.kring.app
 tags:
   - helper
 ---
 - scrollUntilVisible:
-    element: "${LABEL}, Kikut · .*"
+    element: "${LABEL}, ${typeof PLACE === 'undefined' ? 'Kikut' : PLACE} · .*"
     direction: DOWN
     centerElement: true
-- tapOn: "${LABEL}, Kikut · .*"
+- tapOn: "${LABEL}, ${typeof PLACE === 'undefined' ? 'Kikut' : PLACE} · .*"
 - assertVisible: "Endre sted"
 - scrollUntilVisible:
     element:
@@ -17,5 +17,5 @@ tags:
     id: "delete"
 - tapOn: "Slett"
 - extendedWaitUntil:
-    notVisible: "${LABEL}, Kikut · .*"
+    notVisible: "${LABEL}, ${typeof PLACE === 'undefined' ? 'Kikut' : PLACE} · .*"
     timeout: 10000

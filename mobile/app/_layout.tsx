@@ -64,6 +64,7 @@ export default function RootLayout() {
           <Stack.Screen name="place/[id]" />
           <Stack.Screen name="place/[id]/events" />
           <Stack.Screen name="event/[id]" />
+          <Stack.Screen name="digest" />
           <Stack.Screen name="settings/index" />
           <Stack.Screen name="settings/licenses" />
           <Stack.Screen name="settings/delete" />

@@ -6,6 +6,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 
 import Home from '@/app/index';
+import type { Digest } from '@/lib/digest';
 import type { EventSummary, Notice, PlaceEvents } from '@/lib/home';
 import { OpenedStore } from '@/lib/opened';
 import { ALL_DAY, type Place, TEMPLATES } from '@/lib/places';
@@ -29,7 +30,7 @@ jest.mock('@/lib/openedFile', () => ({
     return mockStore.current;
   },
 }));
-const mockApi = { listPlaces: jest.fn(), placeEvents: jest.fn(), health: jest.fn() };
+const mockApi = { listPlaces: jest.fn(), placeEvents: jest.fn(), health: jest.fn(), digest: jest.fn() };
 jest.mock('@/lib/session', () => ({ session: { call: (fn: (api: unknown) => unknown) => fn(mockApi) } }));
 
 const NOW = new Date(2026, 10, 15, 14, 0);
@@ -93,6 +94,18 @@ const SKOLEN = place('p2', 'Skolen', {
 });
 const JOBBEN = place('p3', 'Jobben', { template: 'jobb', place_name: 'Grensen 10', radius_m: 500 });
 
+const DIGEST: Digest = {
+  week: '2026-W46',
+  from: '2026-11-08T18:00:00+01:00',
+  to: '2026-11-15T18:00:00+01:00',
+  places: [
+    { place_id: 'p1', label: 'Hjemme', radius_m: 1000, matched: 3, severe: 1, imprecise_nearby: 0 },
+    { place_id: 'p2', label: 'Skolen', radius_m: 1000, matched: 1, severe: 0, imprecise_nearby: 2 },
+  ],
+  totals: { matched: 4, severe: 1, imprecise_nearby: 2 },
+  hidden_traffic: 1,
+};
+
 const events = (place_id: string, list: EventSummary[], extra: Partial<PlaceEvents> = {}): PlaceEvents => ({
   place_id,
   days: 7,
@@ -120,6 +133,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockStore.current = new OpenedStore({ read: () => null, write: () => {}, remove: () => {} }, () => NOW.getTime());
   mockApi.health.mockResolvedValue({ status: 'ok', last_success_at: hoursAgo(0.05), age_s: 180 });
+  mockApi.digest.mockResolvedValue(DIGEST);
   mockApi.listPlaces.mockResolvedValue([HJEMME, SKOLEN, JOBBEN]);
   serve({
     p1: events('p1', [event('e1', 1), event('e0', 30, { title: 'Vold · Kampen' })]),
@@ -238,6 +252,30 @@ describe('Hjem', () => {
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/place/[id]', params: { id: 'p2' } });
     await fireEvent.press(screen.getByTestId('add-place'));
     expect(mockPush).toHaveBeenLastCalledWith('/place/new');
+  });
+
+  it('shows the digest card below the places, and opens the week screen (D3)', async () => {
+    await show();
+    expect(screen.getByText('Ukesammendrag · uke 46')).toBeOnTheScreen();
+    expect(screen.getByTestId('digest-text')).toHaveTextContent(
+      '4 hendelser rundt stedene dine, 1 alvorlig. Trafikk og planlagte kontroller er skjult.',
+    );
+    await fireEvent.press(screen.getByText('Se hele uken'));
+    expect(mockPush).toHaveBeenLastCalledWith('/digest');
+  });
+
+  it('hides the digest card when the device has no covered place', async () => {
+    mockApi.digest.mockResolvedValue({ ...DIGEST, places: [], totals: { matched: 0, severe: 0, imprecise_nearby: 0 } });
+    await show();
+    expect(screen.getByText('Hølandsgata 1A · 1 km · hele døgnet')).toBeOnTheScreen();
+    expect(screen.queryByTestId('digest-card')).not.toBeOnTheScreen();
+  });
+
+  it('hides the digest card when the digest fails, and shows the rest', async () => {
+    mockApi.digest.mockRejectedValue(new Error('offline'));
+    await show();
+    expect(screen.getByText('Hølandsgata 1A · 1 km · hele døgnet')).toBeOnTheScreen();
+    expect(screen.queryByTestId('digest-card')).not.toBeOnTheScreen();
   });
 
   it('opens Innstillinger from the gear in the logo row', async () => {

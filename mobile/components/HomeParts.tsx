@@ -21,6 +21,7 @@ import {
   View,
 } from 'react-native';
 
+import { type Digest, digestCardText, weekNumber } from '@/lib/digest';
 import {
   type EventSummary,
   impreciseText,
@@ -386,6 +387,31 @@ function NewBadge({ id, text }: { id: string; text: string }) {
   );
 }
 
+// --- The digest card (M2 step 10, D3) -------------------------------------------------------
+
+/** «Ukesammendrag · uke 49», the week's totals and «Se hele uken», which opens the week screen. */
+export function DigestCard({ digest, onOpen }: { digest: Digest; onOpen: () => void }) {
+  const title = t('digest.title', { n: weekNumber(digest.week) });
+  const text = digestCardText(digest);
+  return (
+    <View style={styles.digest} testID="digest-card">
+      <View accessible accessibilityLabel={`${title}. ${text}`}>
+        <Text maxFontSizeMultiplier={MAX_SCALE.body} style={styles.digestOver}>{title}</Text>
+        <Text maxFontSizeMultiplier={MAX_SCALE.body} style={styles.digestText} testID="digest-text">{text}</Text>
+      </View>
+      <Pressable
+        onPress={onOpen}
+        accessibilityRole="link"
+        accessibilityHint={t('digest.openHint')}
+        style={({ pressed }) => [styles.digestLink, pressed && styles.pressed]}
+        testID="digest-open"
+      >
+        <Text maxFontSizeMultiplier={MAX_SCALE.body} style={styles.digestLinkText}>{t('digest.open')}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 // --- «Fra politidistriktet» (D2) -------------------------------------------------------------
 
 export function NoticeRow({ notice, now, onPress }: { notice: Notice; now: Date; onPress: () => void }) {
@@ -511,6 +537,24 @@ const styles = StyleSheet.create({
   listRowSevere: { backgroundColor: color.severeTint, borderColor: color.severeTint },
   listRowQuiet: { backgroundColor: color.calmTint, borderColor: color.calmTint },
   chevron: { alignSelf: 'center' },
+
+  digest: { backgroundColor: color.accentTint, borderRadius: radius.card, padding: spacing.cardPadding, gap: 6 },
+  digestOver: {
+    fontFamily: font.body[600],
+    fontSize: 12,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: color.accentStrong,
+    marginBottom: 6,
+  },
+  digestText: { fontFamily: font.body[400], fontSize: 15, lineHeight: 22, color: color.ink },
+  digestLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', marginBottom: -10, marginTop: -4 },
+  digestLinkText: {
+    fontFamily: font.body[600],
+    fontSize: 14,
+    color: color.accentStrong,
+    textDecorationLine: 'underline',
+  },
 
   notice: {
     flexDirection: 'row',

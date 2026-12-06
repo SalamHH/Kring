@@ -10,6 +10,14 @@
 --   e2e-bydel  Innbrudd, bydel (place name «Nordmarka», ±2 km), 800 m east: imprecise nearby, for
 --              the small-radius note.
 --   e2e-notice Savnet, district-wide (D2), for «Fra politidistriktet».
+--
+-- For the weekly digest (uke.yaml), four incidents at Sognsvann, timed inside the latest digest
+-- week that has ended (Sunday 18:00 to Sunday 18:00, Europe/Oslo), which GET /v1/digest counts.
+-- The Kikut ones above are timed from now, so they mostly fall in the week that hasn't ended.
+--   e2e-week-brann    Brann, severe, gatenivå, 300 m: matched and severe.
+--   e2e-week-tyveri   Tyveri, gatenivå, 500 m: matched.
+--   e2e-week-bydel    Innbrudd, bydel (±2 km), 800 m: imprecise nearby.
+--   e2e-week-trafikk  Trafikk, gatenivå, 400 m: hidden from an Annet place (hidden_traffic).
 DELETE FROM events WHERE id LIKE 'e2e-%';
 DELETE FROM places WHERE label LIKE 'E2E %';
 
@@ -37,9 +45,29 @@ SELECT 'e2e-notice-' || :'run', 'Oslo Politidistrikt', NULL, NULL, NULL, 'Savnet
        NULL, NULL, NULL, NULL, NULL, '{}'::jsonb, 'distrikt', now()
 FROM kikut;
 
+WITH sognsvann AS (SELECT ST_SetSRID(ST_MakePoint(10.72891, 59.97499), 4326)::geography AS g),
+     week AS (
+       SELECT (date_trunc('week', (now() AT TIME ZONE 'Europe/Oslo') + interval '6 hours') - interval '6 hours')
+              AT TIME ZONE 'Europe/Oslo' AS ends
+     ),
+     e (id, category, severity, tier, uncertainty, distance, azimuth, before_end) AS (VALUES
+       ('brann',   'Brann',    'severe', 'gate',  100,  300, 0,         interval '2 days'),
+       ('tyveri',  'Tyveri',   'normal', 'gate',  100,  500, pi() / 2,  interval '3 days'),
+       ('bydel',   'Innbrudd', 'normal', 'bydel', 2000, 800, pi(),      interval '1 day'),
+       ('trafikk', 'Trafikk',  'normal', 'gate',  100,  400, 3 * pi() / 2, interval '4 days'))
+INSERT INTO events (id, district, municipality, kommunenummer, area, category, severity,
+                    first_message_at, last_message_at, is_active, geom, uncertainty_m,
+                    precision_tier, geocode_method, geocode_match, raw, scope, notified_at)
+SELECT 'e2e-week-' || e.id || '-' || :'run', 'Oslo Politidistrikt', 'Oslo', '0301', 'Sognsvann', e.category,
+       e.severity, week.ends - e.before_end, week.ends - e.before_end, false,
+       ST_Project(sognsvann.g, e.distance, e.azimuth), e.uncertainty, e.tier, 'stedsnavn', 'Sognsvann',
+       '{}'::jsonb, 'kommune', now()
+FROM e, sognsvann, week;
+
 INSERT INTO event_messages (event_id, seq, created_at, text)
 SELECT id, 1, first_message_at,
        CASE WHEN scope = 'distrikt' THEN 'E2E-test: Politiet ber om tips om en savnet person.'
+            WHEN id LIKE 'e2e-week-%' THEN 'E2E-test: Ukesammendrag.'
             WHEN category = 'Tyveri' THEN 'E2E-test: En sykkel er stjålet fra en parkeringsplass.'
             ELSE 'E2E-test: Innbrudd i en hytte. Politiet er på stedet.' END
 FROM events WHERE id LIKE 'e2e-%';

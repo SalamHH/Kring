@@ -5,6 +5,7 @@
 import type { EventDetail } from './event';
 import type { Health, PlaceEvents } from './home';
 import type { Place, PlaceFields, Preview, SearchResult } from './places';
+import type { Digest, UsageName } from './digest';
 
 export type Platform = 'ios' | 'android';
 
@@ -139,6 +140,16 @@ export class ApiClient {
   event(id: string, placeId?: string): Promise<EventDetail> {
     const q = placeId ? `?${query({ place_id: placeId })}` : '';
     return this.request('GET', `/v1/events/${encodeURIComponent(id)}${q}`);
+  }
+
+  /** GET /v1/digest: the latest week that has ended, computed again on each read (D3, D10). */
+  digest(): Promise<Digest> {
+    return this.request('GET', '/v1/digest');
+  }
+
+  /** POST /v1/usage: adds 1 to today's anonymous counter for `name` (D6). */
+  usage(name: UsageName): Promise<void> {
+    return this.request('POST', '/v1/usage', { body: { name } });
   }
 
   /** GET /v1/health. A stale poll answers 503 with the same body, which is returned too. */

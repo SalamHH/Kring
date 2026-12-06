@@ -71,7 +71,7 @@ On any other simulator those flows are left out, and naming one is refused. To s
 
 - **Component tests** (`__tests__/*.test.tsx`, React Native Testing Library) render a screen in Node with the map, router, API session and push prompt replaced. They check what the screen shows and what it sends, so most of a screen's behaviour is covered without a simulator.
 - **Maestro flows** (`.maestro/`) tap through the real app on the simulator and report each step as text. Flows tagged `helper` are steps the others run (open the dev build, create or delete the test places). On a failure, Maestro saves its logs, the screen hierarchy and a screenshot under `~/.maestro/tests/`.
-- **Test data** (`.maestro/fixtures/`): incidents and a district notice at Kikut in Nordmarka, where real incidents are rare, so `hjem.yaml`, `hendelse.yaml` and `sveip.yaml` can check exact rows and texts. The flows create places named «E2E …» and delete them; other places on the device are never touched.
+- **Test data** (`.maestro/fixtures/`): incidents and a district notice at Kikut in Nordmarka, where real incidents are rare, so `hjem.yaml`, `hendelse.yaml` and `sveip.yaml` can check exact rows and texts. For the weekly digest (`uke.yaml`), four incidents at Sognsvann are timed inside the latest digest week that has ended, since the Kikut ones are timed from now. The place helpers take `PLACE` (Kikut if not given). The flows create places named «E2E …» and delete them; other places on the device are never touched.
 - `open-dev-build.yaml` opens the dev build with its floating «Tools» button, onboarding and automatic menu turned off (`__expo_disable_fab=1` and friends on the launch link); the button would otherwise cover Hjem's gear.
 - The swipe row snaps back after a slow drag shorter than half a slide, so `sveip.yaml` swipes with `duration: 150`, a flick.
 - In Maestro's regexes `\w` doesn't match «æøå»; use `\p{L}` for Norwegian words such as «lør.» and «søn.».
@@ -81,6 +81,7 @@ On any other simulator those flows are left out, and naming one is refused. To s
 - `__tests__/tokens.test.ts` and `strings.test.ts` read the spec itself (§7.1 and Appendix B), so a change on one side only fails here.
 - `__tests__/api.test.ts` runs the API client, device registration and the place, search and preview calls against a mock HTTP server.
 - `__tests__/Home.test.tsx` and `home.test.ts` cover Hjem: every status row, the swipe row (which incidents, their order, «Ny» per slide, «Se alle», the VoiceOver actions), «N ny», the links to the 30-day list, the district row, the poll status, navigation and the opened store.
+- `__tests__/Week.test.tsx` covers the weekly digest: the card and week texts (one place, several, a quiet week, hidden Trafikk), the week screen's rows, and the usage pings, including that a failed ping is silent.
 - `__tests__/PlaceEvents.test.tsx` covers the 30-day list: the summary, the two groups, the district-only section, the municipality note, and where the rows lead.
 - `__tests__/Intro.test.tsx` renders the root layout with the real routes on a fake fetch: the intro on first launch, no request before «Kom i gang», registration after it, and Hjem straight away once passed or for a device registered before the intro existed (D5).
 - `__tests__/Delete.test.tsx` covers «Slett alle data» on the real root layout and a fake server: the server first, then the phone; nothing removed when the request fails; a 401 treated as deleted; and no registration until «Kom i gang».
@@ -128,7 +129,7 @@ The EAS project is `@salamhh/kring`; its ID is in `app.json` under `extra.eas.pr
 xcrun simctl push booted no.kring.app push.apns
 ```
 
-  with `push.apns` as `{"aps": {"alert": {"title": "…", "body": "…"}}, "body": {"event_id": "<id>", "place_id": "<place uuid>"}}`. Tap the banner within a few seconds; taps on the lock-screen list don't open the app in the simulator.
+  with `push.apns` as `{"aps": {"alert": {"title": "…", "body": "…"}}, "body": {"event_id": "<id>", "place_id": "<place uuid>"}}`. The weekly digest's payload is `"body": {"kind": "digest", "week": "2026-W49"}`, and it opens the week screen. Tap the banner within a few seconds; taps on the lock-screen list don't open the app in the simulator.
 
 ## EAS build profiles (`eas.json`)
 
