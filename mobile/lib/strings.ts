@@ -66,6 +66,11 @@ const strings = {
   'event.source':
     'Teksten er fra Politiloggen, slik politiet publiserte den (NLOD 2.0). Kring er ikke tilknyttet politiet. Plasseringen er beregnet av Kring.',
 
+  'event.wrongPlace': 'Feil plassering?',
+  'event.wrongPlaceHint': 'Sier fra til Kring at hendelsen ser ut til å være plassert feil på kartet',
+  'event.wrongPlaceThanks': 'Takk, vi ser på det',
+  'event.wrongPlaceFailed': 'Fikk ikke sendt. {reason}',
+
   'tier.gateLegend': 'Gate, adresse eller lite sted',
   'tier.nabolagLegend': 'Stedsnavn, inntil ca. 1,5 km',
   'tier.bydelLegend': 'Bare bydel eller større område',

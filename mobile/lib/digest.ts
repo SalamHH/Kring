@@ -3,7 +3,6 @@
  * The numbers come from GET /v1/digest, which computes them again for the latest week that has
  * ended (Sunday 18:00 to Sunday 18:00 in the device's tz). No React here, so jest covers it.
  */
-import { session } from './session';
 import { t } from './strings';
 
 /** One place in GET /v1/digest. Places outside the ingested area are left out by the server. */
@@ -27,8 +26,6 @@ export interface Digest {
   /** Trafikk incidents that would have matched a place that doesn't follow Trafikk. */
   hidden_traffic: number;
 }
-
-export type UsageName = 'digest_view' | 'digest_push_open' | 'incident_open';
 
 /** «49» from «2026-W49». */
 export function weekNumber(week: string): number {
@@ -89,9 +86,4 @@ export function weekDates(d: Digest): string {
   const a = new Date(d.from);
   const b = new Date(d.to);
   return `${a.getDate()}. ${MONTHS[a.getMonth()]}–${b.getDate()}. ${MONTHS[b.getMonth()]}`;
-}
-
-/** Counts one use (§13, D6). A failed ping is dropped: never retried, queued or shown. */
-export function ping(name: UsageName): void {
-  session.call((api) => api.usage(name)).catch(() => {});
 }

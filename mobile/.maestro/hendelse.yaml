@@ -1,7 +1,8 @@
 # M1 step 11 (F5, D12): Hendelse with the test data from fixtures/up.sql (run through
 # `npm run test:e2e`). Opens the incident from Hjem and checks each section from top to bottom,
-# opens the share sheet, follows «Færre slike varsler» to the place with the category pointed out,
-# and opens the district notice (no map, no precision card). Only touches places named «E2E …».
+# sends «Feil plassering?» (M2 step 11, F10), opens the share sheet, follows «Færre slike
+# varsler» to the place with the category pointed out, and opens the district notice (no map, no
+# precision card). Only touches places named «E2E …».
 appId: no.kring.app
 name: Hendelse – seksjoner, del, færre slike varsler og varsel fra distriktet
 ---
@@ -43,6 +44,21 @@ name: Hendelse – seksjoner, del, færre slike varsler og varsel fra distriktet
 - scrollUntilVisible:
     element: "Bare bydel eller større område"
     direction: DOWN
+
+# «Feil plassering?» (F10): one tap, then thanks. `psql`: one placement_feedback row for the
+# incident and «E2E 1 km» (fixtures/down.sql removes it afterwards).
+- scrollUntilVisible:
+    element:
+      id: "wrong-place"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "wrong-place"
+- extendedWaitUntil:
+    visible: "Takk, vi ser på det"
+    timeout: 10000
+- assertNotVisible:
+    id: "wrong-place"
 
 # «Hvorfor fikk jeg dette?»: matched, but Innbrudd is not severe, so no push
 - scrollUntilVisible:

@@ -18,6 +18,7 @@
 --   e2e-week-tyveri   Tyveri, gatenivå, 500 m: matched.
 --   e2e-week-bydel    Innbrudd, bydel (±2 km), 800 m: imprecise nearby.
 --   e2e-week-trafikk  Trafikk, gatenivå, 400 m: hidden from an Annet place (hidden_traffic).
+DELETE FROM placement_feedback WHERE event_id LIKE 'e2e-%';
 DELETE FROM events WHERE id LIKE 'e2e-%';
 DELETE FROM places WHERE label LIKE 'E2E %';
 

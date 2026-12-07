@@ -12,10 +12,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { type Digest, ping, placeLine, weekDates, weekNumber, weekSummaryText } from '@/lib/digest';
+import { type Digest, placeLine, weekDates, weekNumber, weekSummaryText } from '@/lib/digest';
 import { errorText } from '@/lib/errors';
 import { session } from '@/lib/session';
 import { t } from '@/lib/strings';
+import { ping } from '@/lib/usage';
 import { MAX_SCALE } from '@/lib/textScale';
 import { color, font, radius, spacing } from '@/theme/tokens';
 
