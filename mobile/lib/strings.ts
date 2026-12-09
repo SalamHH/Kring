@@ -36,6 +36,14 @@ const strings = {
   // Not in Appendix B
   'map.attribution': '© Kartverket',
   'map.attributionLabel': 'Kartdata fra Kartverket. Åpner kartverket.no',
+  'map.attributionOsm': '© OpenMapTiles © OpenStreetMap',
+  'map.attributionOsmLabel': 'Kartdata fra OpenStreetMap og OpenMapTiles. Åpner openstreetmap.org',
+  'map.openHint': 'Åpner kartet i full skjerm, der du kan flytte og zoome.',
+  'map.close': 'Lukk kartet',
+  'map.recenterPlace': 'Tilbake til stedet',
+  'map.recenterIncident': 'Tilbake til hendelsen',
+  'map.title': 'Kart',
+  'map.fullLabel': 'Kart som kan flyttes og zoomes',
 
   'home.empty': 'Du har ingen steder ennå. Legg til skolen, hjemmet eller et annet sted du vil følge med på.',
   'home.loadFailed': 'Fikk ikke hentet stedene dine.',
@@ -196,8 +204,10 @@ const strings = {
   'licenses.data': 'Data',
   'licenses.politiloggen':
     'Hendelsene er fra Politiloggen, politiets åpne logg, under Norsk lisens for offentlige data (NLOD) 2.0.',
+  'licenses.osm':
+    'Kartet er fra © OpenStreetMap-bidragsyterne, under Open Database License (ODbL), med kartfliser fra OpenMapTiles og OpenFreeMap.',
   'licenses.kartverket':
-    'Kart og adressesøk er fra Kartverket, under Creative Commons Navngivelse 4.0 (CC BY 4.0).',
+    'Adressesøket er fra Kartverket, under Creative Commons Navngivelse 4.0 (CC BY 4.0).',
   'licenses.licenseLink': 'Les lisensen',
   'licenses.fonts': 'Skrifter',
   'licenses.fontsText': 'Inter og Space Grotesk, under SIL Open Font License 1.1.',

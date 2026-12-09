@@ -11,7 +11,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import licenses from '@/assets/licenses.json';
-import { CC_BY_URL, NLOD_URL } from '@/lib/config';
+import { CC_BY_URL, NLOD_URL, ODBL_URL } from '@/lib/config';
 import { openWebPage } from '@/lib/links';
 import { t } from '@/lib/strings';
 import { MAX_SCALE } from '@/lib/textScale';
@@ -105,6 +105,9 @@ export default function Licenses() {
         </Text>
         <View style={styles.card}>
           <Source text={t('licenses.politiloggen')} url={NLOD_URL} testID="license-nlod" />
+          <View style={styles.divider}>
+            <Source text={t('licenses.osm')} url={ODBL_URL} testID="license-odbl" />
+          </View>
           <View style={styles.divider}>
             <Source text={t('licenses.kartverket')} url={CC_BY_URL} testID="license-ccby" />
           </View>

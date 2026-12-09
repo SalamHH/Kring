@@ -53,6 +53,7 @@ import {
   windowChoices,
   windowLabel,
 } from '@/lib/places';
+import { mapLink } from '@/lib/mapLink';
 import { type PreviewState, usePlaceSearch, usePreview } from '@/lib/placeHooks';
 import { session } from '@/lib/session';
 import { t } from '@/lib/strings';
@@ -374,6 +375,8 @@ export function PlaceEditor({ place, highlight }: PlaceEditorProps) {
               fitRadiusM={settledRadiusM}
               animationMs={300}
               height={190}
+              testID="new-map"
+              onOpen={() => router.push(mapLink({ place: { center, radiusM }, label: label.trim() || shownName }))}
               accessibilityLabel={t('new.mapLabel', { name: shownName, radius: radiusLabel(radiusM) })}
             />
           ) : null}

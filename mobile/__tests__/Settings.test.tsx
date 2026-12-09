@@ -137,7 +137,8 @@ describe('Kilder og lisenser', () => {
   it('names the data sources with their licences, the fonts and the packages', async () => {
     await render(<Licenses />);
     expect(screen.getByText(/Politiloggen.*NLOD\) 2\.0/)).toBeOnTheScreen();
-    expect(screen.getByText(/Kartverket.*CC BY 4\.0/)).toBeOnTheScreen();
+    expect(screen.getByText(/OpenStreetMap.*\(ODbL\).*OpenFreeMap/)).toBeOnTheScreen();
+    expect(screen.getByText(/Adressesøket er fra Kartverket.*CC BY 4\.0/)).toBeOnTheScreen();
     expect(screen.getByText(/Inter og Space Grotesk, under SIL Open Font License 1\.1/)).toBeOnTheScreen();
     expect(screen.getByText('MapLibre Native')).toBeOnTheScreen();
     expect(screen.getByText('react-native')).toBeOnTheScreen();
@@ -145,6 +146,8 @@ describe('Kilder og lisenser', () => {
 
     await fireEvent.press(screen.getByTestId('license-nlod'));
     expect(mockOpen).toHaveBeenCalledWith('https://data.norge.no/nlod/no/2.0');
+    await fireEvent.press(screen.getByTestId('license-odbl'));
+    expect(mockOpen).toHaveBeenCalledWith('https://opendatacommons.org/licenses/odbl/1-0/');
   });
 
   it('shows a licence text on tap', async () => {

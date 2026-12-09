@@ -40,6 +40,7 @@ import { radiusShort, type Tier } from '@/lib/home';
 import { openedStore } from '@/lib/openedFile';
 import type { Place } from '@/lib/places';
 import { session } from '@/lib/session';
+import { mapLink } from '@/lib/mapLink';
 import { t } from '@/lib/strings';
 import { ping } from '@/lib/usage';
 import { MAX_SCALE, useLargeText } from '@/lib/textScale';
@@ -145,6 +146,7 @@ export default function EventScreen() {
 }
 
 function EventBody({ event: e, place, onFewer }: { event: EventDetail; place: Place | null; onFewer: (p: Place) => void }) {
+  const router = useRouter();
   const large = useLargeText();
   const notice = isNotice(e);
   const status = statusText(e.is_active);
@@ -202,6 +204,10 @@ function EventBody({ event: e, place, onFewer }: { event: EventDetail; place: Pl
             dashed
             incident={incident}
             height={230}
+            testID="event-map"
+            onOpen={() =>
+              router.push(mapLink({ place: mapPlace, incident, dashed: true, label: place?.label ?? e.title }))
+            }
             accessibilityLabel={
               place
                 ? t('event.mapLabel', { place: place.label, uncertainty: uncertaintyText(uncertainty) })

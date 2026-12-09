@@ -18,6 +18,11 @@
 --   e2e-week-tyveri   Tyveri, gatenivå, 500 m: matched.
 --   e2e-week-bydel    Innbrudd, bydel (±2 km), 800 m: imprecise nearby.
 --   e2e-week-trafikk  Trafikk, gatenivå, 400 m: hidden from an Annet place (hidden_traffic).
+--
+-- For the map (kart.yaml, M2 step 12): one incident in the city, where the map has streets,
+-- labels, water and parks to draw. Real incidents near Tøyen may show up beside it; kart.yaml
+-- opens this one by its title, so it doesn't count rows.
+--   e2e-kart  Innbrudd, gatenivå (place name «Tøyenparken», ±200 m), 500 m north-east of Tøyen skole.
 DELETE FROM placement_feedback WHERE event_id LIKE 'e2e-%';
 DELETE FROM events WHERE id LIKE 'e2e-%';
 DELETE FROM places WHERE label LIKE 'E2E %';
@@ -65,10 +70,20 @@ SELECT 'e2e-week-' || e.id || '-' || :'run', 'Oslo Politidistrikt', 'Oslo', '030
        '{}'::jsonb, 'kommune', now()
 FROM e, sognsvann, week;
 
+WITH toyen AS (SELECT ST_SetSRID(ST_MakePoint(10.77318, 59.91483), 4326)::geography AS g)
+INSERT INTO events (id, district, municipality, kommunenummer, area, category, severity,
+                    first_message_at, last_message_at, is_active, geom, uncertainty_m,
+                    precision_tier, geocode_method, geocode_match, raw, scope, notified_at)
+SELECT 'e2e-kart-' || :'run', 'Oslo Politidistrikt', 'Oslo', '0301', 'Tøyenparken', 'Innbrudd', 'normal',
+       now() - interval '1 minute', now() - interval '1 minute', true,
+       ST_Project(g, 500, pi() / 4), 200, 'gate', 'stedsnavn', 'Tøyenparken', '{}'::jsonb, 'kommune', now()
+FROM toyen;
+
 INSERT INTO event_messages (event_id, seq, created_at, text)
 SELECT id, 1, first_message_at,
        CASE WHEN scope = 'distrikt' THEN 'E2E-test: Politiet ber om tips om en savnet person.'
             WHEN id LIKE 'e2e-week-%' THEN 'E2E-test: Ukesammendrag.'
+            WHEN id LIKE 'e2e-kart-%' THEN 'E2E-test: Innbrudd i en leilighet. Politiet er på stedet.'
             WHEN category = 'Tyveri' THEN 'E2E-test: En sykkel er stjålet fra en parkeringsplass.'
             ELSE 'E2E-test: Innbrudd i en hytte. Politiet er på stedet.' END
 FROM events WHERE id LIKE 'e2e-%';

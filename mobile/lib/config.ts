@@ -8,6 +8,7 @@ export const PRIVACY_URL = 'https://salamhh.github.io/Kring/personvern.html';
 
 /** The licence texts the data sources ask us to refer to (§3, §8.2). */
 export const NLOD_URL = 'https://data.norge.no/nlod/no/2.0';
+export const ODBL_URL = 'https://opendatacommons.org/licenses/odbl/1-0/';
 export const CC_BY_URL = 'https://creativecommons.org/licenses/by/4.0/deed.no';
 
 /**
