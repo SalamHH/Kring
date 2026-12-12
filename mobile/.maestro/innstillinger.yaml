@@ -1,0 +1,65 @@
+# M2 step 7 (F9, D4, D7): Innstillinger from the gear on Hjem. Turns «Ukesammendrag» off and on
+# again (`psql`: devices.digest_push follows), and checks that «Kilder og lisenser» names
+# Politiloggen, OpenStreetMap and Kartverket. It leaves the switches as it found them, both on; if push is
+# denied on the simulator, the switches aren't shown and the flow stops there.
+appId: no.kring.app
+name: Innstillinger – ukesammendrag av og på, kilder og lisenser
+---
+- runFlow: open-dev-build.yaml
+- tapOn: "Innstillinger"
+- extendedWaitUntil:
+    visible:
+      id: "switch-digest_push"
+    timeout: 10000
+- assertVisible: "Varsler om alvorlige hendelser"
+- assertVisible:
+    id: "switch-alert_push"
+    checked: true
+- assertVisible:
+    id: "switch-digest_push"
+    checked: true
+
+# «Ukesammendrag» off, saved, then on again
+- tapOn:
+    id: "switch-digest_push"
+- extendedWaitUntil:
+    visible:
+      id: "switch-digest_push"
+      checked: false
+      enabled: true
+    timeout: 10000
+- assertNotVisible:
+    id: "error-digest_push"
+- tapOn:
+    id: "switch-digest_push"
+- extendedWaitUntil:
+    visible:
+      id: "switch-digest_push"
+      checked: true
+      enabled: true
+    timeout: 10000
+- assertNotVisible:
+    id: "error-digest_push"
+
+# The version and the feedback line
+- scrollUntilVisible:
+    element:
+      id: "version"
+    direction: DOWN
+- assertVisible: "Kring \\d+\\.\\d+\\.\\d+ \\(\\d+\\)"
+- assertVisible: ".*gjennom TestFlight-appen.*"
+
+# «Kilder og lisenser»
+- tapOn: "Kilder og lisenser"
+- extendedWaitUntil:
+    visible: "Hendelsene er fra Politiloggen.*NLOD\\) 2\\.0\\."
+    timeout: 10000
+- assertVisible: "Kartet er fra © OpenStreetMap-bidragsyterne.*OpenFreeMap\\."
+- assertVisible: "Adressesøket er fra Kartverket.*CC BY 4\\.0\\)\\."
+- assertVisible: "Inter og Space Grotesk.*"
+- tapOn:
+    id: "licenses-back"
+- tapOn:
+    id: "settings-back"
+- assertVisible:
+    id: "add-place"

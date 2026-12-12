@@ -179,7 +179,8 @@ class DigestSender:
             if t.get("status") == "ok" and t.get("id"):
                 await self._set(conn, o, "sent", str(t["id"]))
                 res.sent += 1
-                log.info("digest: device %s %s: %s", o.device_id, o.iso_week, o.title)
+                # No push text: it holds the place's label (§8.8).
+                log.info("digest: device %s %s", o.device_id, o.iso_week)
                 continue
             code = error_code(t)
             await self._set(conn, o, f"error:{code}")

@@ -30,7 +30,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentDevice, Session
 from app.api.errors import ApiError
-from app.geocode.cache import GeocodeCache
 from app.geocode.kartverket import LookupFailed
 from app.geocode.search import kommune_for_punkt
 from app.match.categories import APP_CATEGORIES, canonical
@@ -198,10 +197,9 @@ def _out(request: Request, row: Any) -> PlaceOut:
     )
 
 
-async def _kommune(request: Request, session: AsyncSession, lat: float, lon: float) -> str | None:
-    cache = GeocodeCache(await session.connection())
+async def _kommune(request: Request, lat: float, lon: float) -> str | None:
     try:
-        return await kommune_for_punkt(request.app.state.kartverket, cache, lat, lon)
+        return await kommune_for_punkt(request.app.state.kartverket, lat, lon)
     except LookupFailed as e:
         raise ApiError(502, "kartverket_unavailable", "Kartverket did not answer; try again") from e
 
@@ -242,7 +240,7 @@ async def create_place(
     default_categories, default_window = TEMPLATES[body.template]
     categories = body.categories or canonical(default_categories)
     window = window_json(body.time_window) if body.time_window else default_window
-    knr = await _kommune(request, session, body.lat, body.lon)
+    knr = await _kommune(request, body.lat, body.lon)
     place_id = uuid.uuid4()
     await session.execute(
         text("""
@@ -296,7 +294,7 @@ async def update_place(
         params["tw"] = json.dumps(window_json(body.time_window))
     if "lat" in fields and body.lat is not None and body.lon is not None:
         sets.append("center = ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, kommunenummer = :knr")
-        params.update(lat=body.lat, lon=body.lon, knr=await _kommune(request, session, body.lat, body.lon))
+        params.update(lat=body.lat, lon=body.lon, knr=await _kommune(request, body.lat, body.lon))
     if sets:
         await session.execute(text(f"UPDATE places SET {', '.join(sets)} WHERE id = :id"), params)
     return await _get(request, session, device.id, place_id)

@@ -87,7 +87,8 @@ def test_due_up_to_6_hours_late() -> None:
 # --- sending -------------------------------------------------------------------------------
 
 
-async def test_sent_once_at_sunday_18_00(env: Env) -> None:
+async def test_sent_once_at_sunday_18_00(env: Env, caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level("INFO", logger="app.digest")
     device = await env.device()
     await env.place(device, label="Skolen")
     env.now = SUNDAY_18 - timedelta(minutes=1)
@@ -103,6 +104,8 @@ async def test_sent_once_at_sunday_18_00(env: Env) -> None:
     assert m["title"] == "Uke 47: rolig ved Skolen" and m["body"] == "Ingen hendelser siste 7 dager."
     [row] = await sends(env)
     assert (row.iso_week, row.status, row.ticket_id) == ("2026-W47", "sent", "ticket-1-0")
+    # The log has the device and the week, never the push text with the label (§8.8).
+    assert f"digest: device {device} 2026-W47" in caplog.text and "Skolen" not in caplog.text
 
     env.now = SUNDAY_18 + timedelta(minutes=1)
     assert (await run(env)).planned == 0  # the next cycle

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Personvernerklæring – Kring</title>
+  <meta name="description" content="Hva Kring lagrer, hvorfor, hvem andre som ser det, og hvordan du sletter det.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <a class="brand" href="./">Kring</a>
+  <h1>Personvernerklæring</h1>
+  <p class="meta">Sist oppdatert 9. desember 2026. Gjelder Kring for iPhone, i testversjonen (beta).</p>
+
+  <div class="card tint">
+    <p class="lead"><strong>Ingen konto. Ingen sporing. Vi vet ikke hvem du er.</strong></p>
+    <p>Kring varsler deg om hendelser fra Politiloggen ved steder du selv velger. For å gjøre det lagrer vi stedene og en push-token for telefonen din, knyttet til en tilfeldig enhets-ID. Vi spør ikke om navn, e-post eller telefonnummer, og vi bruker ikke posisjonen din. Du kan slette alt med «Slett alle data» i appen.</p>
+  </div>
+
+  <h2>Hvem som er ansvarlig</h2>
+  <p>Behandlingsansvarlig er Salam Haider, som lager Kring. Spørsmål om personvern sender du til <a href="mailto:kringapp@proton.me">kringapp@proton.me</a>.</p>
+
+  <h2>Hva Kring lagrer hos oss</h2>
+  <p>Når du trykker «Kom i gang», registreres telefonen som en anonym enhet. Deretter lagres dette på serveren vår:</p>
+
+  <h3>Enheten</h3>
+  <ul>
+    <li>En tilfeldig enhets-ID og en hemmelig nøkkel. Nøkkelen lagres bare som en kryptografisk hash.</li>
+    <li>Push-tokenet som lar oss sende varsler til telefonen, hvis du har tillatt varsler.</li>
+    <li>Plattform (iOS) og tidssone, så varslene følger din kalenderdag.</li>
+    <li>Om du vil ha varsler om alvorlige hendelser og ukesammendrag.</li>
+    <li>Når enheten ble registrert, og når appen sist var i bruk (oppdatert høyst én gang i timen).</li>
+  </ul>
+
+  <h3>Stedene dine</h3>
+  <ul>
+    <li>Navnet du gir stedet, for eksempel «Hjemme» eller «Skolen». Bruk gjerne et kallenavn, ikke barnets navn.</li>
+    <li>Midtpunktet og radiusen (300 m til 2 km), stedsnavnet og kommunen for midtpunktet, typen sted, hvilke kategorier og hvilke tider du vil ha varsler for, og om stedet skal gi push.</li>
+  </ul>
+
+  <h3>Hva som er sendt</h3>
+  <ul>
+    <li>Hvilke hendelser vi har varslet om ved hvilket sted, og når. Det trengs for at du aldri skal få samme varsel to ganger.</li>
+    <li>Hvilke uker du har fått ukesammendrag.</li>
+    <li>Når du trykker «Feil plassering?» på en hendelse: hendelsen og stedet, så vi kan rette plasseringen.</li>
+  </ul>
+
+  <h3>Anonyme tellere</h3>
+  <p>Vi teller hvor mange ganger per dag ukesammendrag og hendelser blir åpnet, for alle brukere samlet. Tellerne lagrer ikke hvilken enhet som åpnet noe.</p>
+
+  <h3>Adressesøk og kommune</h3>
+  <p>Når du søker etter en adresse eller et sted, sender appen søketeksten til serveren vår, som slår den opp hos Kartverket. Søket og resultatene lagres i 30 dager for å gjøre neste søk raskere, uten noe som knytter dem til deg eller telefonen din. Når du lagrer eller flytter et sted, slår serveren opp hvilken kommune midtpunktet ligger i, også hos Kartverket. Det oppslaget lagres ikke. Kartverket ser bare serveren vår, ikke deg.</p>
+
+  <h2>Hva som lagres på telefonen</h2>
+  <p>Enhets-ID-en og nøkkelen ligger i iOS-nøkkelringen. Appen husker også at du har sett introen, og hvilke hendelser du har åpnet. Dette blir på telefonen og slettes med «Slett alle data» eller når du sletter appen. iOS kan beholde nøkkelringen etter at appen er slettet. Kartbilder lagres midlertidig i appens buffer.</p>
+
+  <h2>Hva Kring ikke gjør</h2>
+  <ul>
+    <li>Ingen konto og ingen innlogging.</li>
+    <li>Ingen bruk av posisjonen din. Kartet viser bare stedene du selv legger inn.</li>
+    <li>Ingen sporing: vi kobler ikke data om deg med data fra andre apper eller nettsteder, og deler dem ikke med datameglere.</li>
+    <li>Ingen reklame, ingen analyseverktøy og ingen krasjrapportering fra andre selskaper i appen.</li>
+    <li>Vi selger ikke data.</li>
+  </ul>
+
+  <h2>Hvorfor, og på hvilket grunnlag</h2>
+  <ul>
+    <li><strong>For å sende varsler og ukesammendrag</strong> om stedene dine. Grunnlaget er samtykket ditt (personvernforordningen artikkel 6 nr. 1 bokstav a), som du gir med «Kom i gang». Du trekker det tilbake med «Slett alle data».</li>
+    <li><strong>For å holde tjenesten trygg og i drift:</strong> begrense hvor mange forespørsler og registreringer som kan gjøres, og feilsøke med serverlogger. Grunnlaget er vår berettigede interesse i en tjeneste som virker og ikke misbrukes (artikkel 6 nr. 1 bokstav f).</li>
+  </ul>
+
+  <h2>Hvem andre som behandler data</h2>
+  <p>Når telefonen din kobler seg til en tjeneste, ser den tjenesten IP-adressen din. Disse er med:</p>
+  <table>
+    <thead><tr><th>Hvem</th><th>Hva de gjør</th><th>Hva de ser</th></tr></thead>
+    <tbody>
+      <tr><td>Render Services, Inc. (USA), servere i Frankfurt</td><td>Kjører serveren og databasen vår</td><td>IP-adressen ved hver forespørsel, og alt vi lagrer (over)</td></tr>
+      <tr><td>Expo (650 Industries, Inc., USA)</td><td>Leverer push-varsler</td><td>Push-tokenet og teksten i varslet, som inneholder navnet på stedet ditt, for eksempel «Brann ca. 150 m fra Skolen». Expo oppgir at innholdet ikke lagres lenger enn det tar å levere det. IP-adressen når appen henter push-tokenet.</td></tr>
+      <tr><td>Apple (USA)</td><td>Leverer push-varsler til iPhone</td><td>Telefonens push-adresse og teksten i varslet</td></tr>
+      <tr><td>OpenFreeMap (Hyperknot Software Kft., Ungarn), servere i Tyskland og Finland</td><td>Kartbildene i appen</td><td>IP-adressen og hvilket kartutsnitt som vises, altså området rundt stedene du ser på. OpenFreeMap oppgir at tilgangsloggene ikke lagrer IP-adresser, og at feillogger kan inneholde IP-adressen og adressen til kartbildet i opptil 7 dager.</td></tr>
+      <tr><td>Cloudflare, Inc. (USA)</td><td>Leverer kartbildene for OpenFreeMap</td><td>IP-adressen og hvilket kartutsnitt som hentes</td></tr>
+      <tr><td>GitHub (USA)</td><td>Viser denne siden</td><td>IP-adressen til den som åpner siden</td></tr>
+    </tbody>
+  </table>
+  <p>Kartverket får søketeksten og midtpunktet for nye steder fra serveren vår, men ikke IP-adressen din eller navnet på stedet. Navnet sendes heller aldri til karttjenesten.</p>
+  <p>Flere av disse er amerikanske selskaper. Overføring av personopplysninger til USA skjer etter EU–USAs rammeverk for personvern (Data Privacy Framework) eller EUs standardavtaler, slik hvert selskap oppgir.</p>
+
+  <h2>Logger</h2>
+  <p>Serveren logger hver forespørsel med metode, adresse uten søkeparametre, svarkode og tidspunkt, men uten IP-adressen din. Loggene inneholder ikke søketekst, kartkoordinater eller teksten i varslene, bare tilfeldige ID-er for steder og enheter. Render sletter loggene etter 7 dager.</p>
+  <p>For å stoppe masseregistrering holdes IP-adressen i minnet på serveren i opptil én time når en ny enhet registreres. Den skrives ikke til databasen eller loggene.</p>
+
+  <h2>Hvor lenge vi lagrer</h2>
+  <table>
+    <thead><tr><th>Hva</th><th>Hvor lenge</th></tr></thead>
+    <tbody>
+      <tr><td>Enheten, stedene, hva som er sendt og «Feil plassering?»</td><td>Til du sletter dem, eller til appen ikke har vært i bruk på 12 måneder. Da slettes alt automatisk.</td></tr>
+      <tr><td>Et sted du sletter</td><td>Slettes med en gang, med varslene som er sendt for det.</td></tr>
+      <tr><td>Hendelsene fra Politiloggen (offentlige data)</td><td>13 måneder etter siste melding, med varslene og tilbakemeldingene om dem.</td></tr>
+      <tr><td>Anonyme tellere</td><td>13 måneder</td></tr>
+      <tr><td>Adressesøk</td><td>30 dager</td></tr>
+      <tr><td>Serverlogger</td><td>7 dager</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Slik sletter du alt</h2>
+  <p>Gå til Innstillinger › «Slett alle data» i appen. Da slettes enheten, push-tokenet, stedene, hva som er sendt og tilbakemeldingene dine hos oss med en gang, og det som er lagret på telefonen. Det kan ikke angres. Du kan også slette ett og ett sted.</p>
+  <p>Data som allerede er i serverloggene, forsvinner når loggene slettes etter 7 dager.</p>
+
+  <h2>Dine rettigheter</h2>
+  <p>Du har rett til innsyn, retting, sletting, begrensning og dataportabilitet, og du kan trekke tilbake samtykket når som helst. Alt vi lagrer om stedene dine, ser du og kan endre i appen, og «Slett alle data» sletter det. Fordi vi ikke vet hvem du er, kan vi ikke finne dataene dine ut fra navn eller e-post; skriv til oss om du lurer på noe, så finner vi en løsning.</p>
+  <p>Du kan klage til <a href="https://www.datatilsynet.no/">Datatilsynet</a> hvis du mener vi behandler personopplysninger i strid med regelverket.</p>
+
+  <h2>Hvor varslene kommer fra</h2>
+  <p>Hendelsene er fra Politiloggen, politiets åpne logg, under <a href="https://data.norge.no/nlod/no/2.0">Norsk lisens for offentlige data (NLOD) 2.0</a>. Kring er ikke tilknyttet politiet. Ved nødsituasjoner, ring 112.</p>
+
+  <h2>Endringer</h2>
+  <p>Endrer vi hva vi lagrer eller hvem som behandler data, oppdaterer vi denne siden og datoen øverst.</p>
+
+  <footer>
+    <p><a href="support.html">Hjelp og kontakt</a></p>
+  </footer>
+</main>
+</body>
+</html>

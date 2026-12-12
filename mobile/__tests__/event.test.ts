@@ -302,7 +302,16 @@ describe('the push deep link (§8.7)', () => {
     const go = jest.fn();
     expect(openResponse(null, go)).toBe(false);
     expect(openResponse(response('n3', { event_id: '26rj6c' }, 'expo.modules.notifications.actions.DISMISS'), go)).toBe(false);
-    expect(openResponse(response('n4', { kind: 'digest' }), go)).toBe(false);
+    expect(openResponse(response('n4', { kind: 'other' }), go)).toBe(false);
+    expect(openResponse(response('n5', 'digest'), go)).toBe(false);
     expect(go).not.toHaveBeenCalled();
+  });
+
+  it('opens the week screen for the digest push, once (M2 step 10, D3)', () => {
+    const go = jest.fn();
+    expect(openResponse(response('d1', { kind: 'digest', week: '2026-W49' }), go)).toBe(true);
+    expect(go).toHaveBeenCalledWith({ pathname: '/digest', params: { from: 'push' } });
+    expect(openResponse(response('d1', { kind: 'digest', week: '2026-W49' }), go)).toBe(false);
+    expect(go).toHaveBeenCalledTimes(1);
   });
 });

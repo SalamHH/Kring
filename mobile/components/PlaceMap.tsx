@@ -1,14 +1,15 @@
 /**
  * The shared map (§7.3): a place circle, solid in Nytt sted and dashed in Hendelse, and
- * optionally an incident point with its uncertainty ring. Kartverket tiles, «© Kartverket» on the map.
+ * optionally an incident point with its uncertainty ring. The tiles and the credit come from
+ * `lib/tiles.ts`.
  */
-import { Camera, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-native';
-import { useMemo, useState } from 'react';
+import { Camera, type CameraRef, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { boundsOfCircles, circlePolygon, type LatLon } from '@/lib/geo';
 import { t } from '@/lib/strings';
-import { KARTVERKET_MAX_ZOOM, KARTVERKET_URL, mapStyle } from '@/lib/tiles';
+import { map } from '@/lib/tiles';
 import { color, font, radius } from '@/theme/tokens';
 
 export interface PlaceMapProps {
@@ -29,9 +30,23 @@ export interface PlaceMapProps {
   interactive?: boolean;
   /** What the map shows, for screen readers, such as «Kart: Hjemme, 1 km». */
   accessibilityLabel?: string;
+  testID?: string;
+  /**
+   * Opens the full-screen map (M2 step 12, D16). The whole small map becomes one button; the
+   * credit stays its own link.
+   */
+  onOpen?: () => void;
+  /** Fills its parent with no frame, for the full-screen map. */
+  fill?: boolean;
+  /** Changing this number moves the camera back to the place (and the incident). */
+  recenterKey?: number;
+  /** Room kept free around the circles, and under the credit, for controls drawn over the map. */
+  padding?: { top: number; right: number; bottom: number; left: number };
+  attributionBottom?: number;
 }
 
 const PADDING = { top: 24, right: 24, bottom: 24, left: 24 };
+const RECENTER_MS = 400;
 
 function feature(geometry: GeoJSON.Geometry): GeoJSON.Feature {
   return { type: 'Feature', properties: {}, geometry };
@@ -46,6 +61,12 @@ export function PlaceMap({
   height = 220,
   interactive = false,
   accessibilityLabel,
+  testID,
+  onOpen,
+  fill = false,
+  recenterKey = 0,
+  padding = PADDING,
+  attributionBottom = 8,
 }: PlaceMapProps) {
   const center = place?.center;
   const radiusM = place?.radiusM;
@@ -76,13 +97,30 @@ export function PlaceMap({
   );
   // The first frame starts at the first bounds, so an animated camera doesn't fly in from afar.
   const [initialBounds] = useState(bounds);
+  const camera = useRef<CameraRef>(null);
+  const latest = useRef({ bounds, padding });
+  useEffect(() => {
+    latest.current = { bounds, padding };
+  });
+  useEffect(() => {
+    if (recenterKey === 0) return;
+    const { bounds: b, padding: p } = latest.current;
+    camera.current?.fitBounds(b, { padding: p, duration: RECENTER_MS });
+  }, [recenterKey]);
 
   return (
-    <View style={[styles.frame, { height }]}>
-      <View style={StyleSheet.absoluteFill} accessible accessibilityRole="image" accessibilityLabel={accessibilityLabel}>
+    <View style={fill ? styles.fill : [styles.frame, { height }]} testID={testID}>
+      <View
+        style={StyleSheet.absoluteFill}
+        accessible={!onOpen}
+        accessibilityRole="image"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityElementsHidden={!!onOpen}
+        importantForAccessibility={onOpen ? 'no-hide-descendants' : 'auto'}
+      >
         <Map
           style={StyleSheet.absoluteFill}
-          mapStyle={mapStyle}
+          mapStyle={map.style}
           attribution={false}
           logo={false}
           compass={false}
@@ -95,12 +133,13 @@ export function PlaceMap({
           touchPitch={false}
         >
           <Camera
-            initialViewState={{ bounds: initialBounds, padding: PADDING }}
+            ref={camera}
+            initialViewState={{ bounds: initialBounds, padding }}
             bounds={bounds}
-            padding={PADDING}
+            padding={padding}
             duration={animationMs}
             easing={animationMs ? 'ease' : undefined}
-            maxZoom={KARTVERKET_MAX_ZOOM}
+            maxZoom={map.maxZoom}
           />
 
           {circle && centerPoint ? (
@@ -155,16 +194,28 @@ export function PlaceMap({
         </Map>
       </View>
 
+      {onOpen ? (
+        // The map doesn't take touches here (it isn't interactive), so one tap anywhere opens it.
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onOpen}
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel}
+          accessibilityHint={t('map.openHint')}
+          testID={testID ? `${testID}-open` : undefined}
+        />
+      ) : null}
+
       <Pressable
-        style={styles.attribution}
+        style={[styles.attribution, { bottom: attributionBottom }]}
         hitSlop={12}
         accessibilityRole="link"
-        accessibilityLabel={t('map.attributionLabel')}
-        onPress={() => Linking.openURL(KARTVERKET_URL)}
+        accessibilityLabel={t(map.attributionLabel)}
+        onPress={() => Linking.openURL(map.attributionUrl)}
       >
         {/* A label on the map: it may grow a little, but never over the circles (§7.5). */}
         <Text maxFontSizeMultiplier={1.3} style={styles.attributionText}>
-          {t('map.attribution')}
+          {t(map.attribution)}
         </Text>
       </Pressable>
     </View>
@@ -172,6 +223,10 @@ export function PlaceMap({
 }
 
 const styles = StyleSheet.create({
+  fill: {
+    flex: 1,
+    backgroundColor: color.calmTint,
+  },
   frame: {
     borderRadius: radius.card,
     borderWidth: 1,
@@ -182,7 +237,6 @@ const styles = StyleSheet.create({
   attribution: {
     position: 'absolute',
     right: 8,
-    bottom: 8,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: radius.badge,

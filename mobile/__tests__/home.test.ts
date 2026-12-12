@@ -2,8 +2,12 @@
 import {
   distanceText,
   districtNotices,
+  eventGroups,
   type EventSummary,
   impreciseText,
+  longTimeText,
+  municipalityText,
+  summaryText,
   newCount,
   type Notice,
   placeMeta,
@@ -14,7 +18,7 @@ import {
   updatedText,
 } from '@/lib/home';
 import { OpenedStore, type TextFile } from '@/lib/opened';
-import { ALL_DAY, TEMPLATES } from '@/lib/places';
+import { ALL_DAY, APP_CATEGORIES, TEMPLATES } from '@/lib/places';
 
 const NOW = new Date(2026, 10, 15, 14, 0); // 15 Nov 2026 14:00, local time
 const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3600_000).toISOString();
@@ -48,9 +52,14 @@ function pe(events: EventSummary[], municipality_only = 0, district_notices: Not
 }
 
 describe('status row', () => {
-  it('shows the newest matched incident of the last 7 days', () => {
-    const s = placeStatus({ radius_m: 1000 }, pe([ev('a', 30), ev('b', 2), ev('n', 1, { relation: 'imprecise_nearby' })]), NOW);
-    expect(s).toEqual({ kind: 'incident', event: expect.objectContaining({ id: 'b' }) });
+  it('shows the matched incidents of the last 7 days, newest first (the swipe row)', () => {
+    const s = placeStatus(
+      { radius_m: 1000 },
+      pe([ev('a', 30), ev('b', 2), ev('n', 1, { relation: 'imprecise_nearby' }), ev('old', 7 * 24 + 1)]),
+      NOW,
+    );
+    expect(s.kind).toBe('incidents');
+    expect(s.kind === 'incidents' && s.events.map((e) => e.id)).toEqual(['b', 'a']);
   });
 
   it('is calm without matches, also with imprecise events, at 1 km and more', () => {
@@ -158,6 +167,9 @@ describe('OpenedStore', () => {
       this.text = t;
       this.writes++;
     }
+    remove() {
+      this.text = null;
+    }
   }
 
   it('remembers opened incidents across launches', () => {
@@ -193,5 +205,53 @@ describe('OpenedStore', () => {
     unsubscribe();
     s.markOpened('e2');
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the 30-day list', () => {
+  it('groups matches into the last 7 days and 8–30 days ago, and the district-only ones apart, newest first', () => {
+    const g = eventGroups(
+      pe([
+        ev('old', 20 * 24),
+        ev('new', 2),
+        ev('mid', 6 * 24),
+        ev('older', 8 * 24),
+        ev('by2', 3, { relation: 'imprecise_nearby', precision_tier: 'bydel' }),
+        ev('by1', 30, { relation: 'imprecise_nearby', precision_tier: 'bydel' }),
+      ]),
+      NOW,
+    );
+    expect(g.recent.map((e) => e.id)).toEqual(['new', 'mid']);
+    expect(g.older.map((e) => e.id)).toEqual(['older', 'old']);
+    expect(g.nearby.map((e) => e.id)).toEqual(['by2', 'by1']);
+  });
+
+  it('gives the time with the day: «i dag», «i går», then the date', () => {
+    expect(longTimeText(new Date(2026, 10, 15, 8, 23).toISOString(), NOW)).toBe('i dag 08:23');
+    expect(longTimeText(new Date(2026, 10, 14, 22, 10).toISOString(), NOW)).toBe('i går 22:10');
+    expect(longTimeText(new Date(2026, 9, 24, 23, 50).toISOString(), NOW)).toBe('24. okt. 23:50');
+  });
+
+  it('sums up the matches and says which incidents are left out', () => {
+    const annet = { radius_m: 1000, categories: [...TEMPLATES.annet.categories] };
+    const three = [ev('a', 1), ev('b', 2, { severity: 'normal' }), ev('c', 3)];
+    expect(summaryText(annet, three)).toBe(
+      '3 hendelser innenfor 1 km, 2 alvorlige. Trafikk og planlagte kontroller er skjult.',
+    );
+    expect(summaryText(annet, [ev('a', 1), ev('b', 2, { severity: 'normal' })])).toBe(
+      '2 hendelser innenfor 1 km, 1 alvorlig. Trafikk og planlagte kontroller er skjult.',
+    );
+    expect(summaryText({ radius_m: 500, categories: [...TEMPLATES.jobb.categories] }, [ev('a', 1, { severity: 'normal' })])).toBe(
+      '1 hendelse innenfor 500 m, ingen alvorlige. Viser bare kategoriene du følger: Vold, Brann.',
+    );
+    expect(summaryText({ radius_m: 1500, categories: [...APP_CATEGORIES] }, [])).toBe(
+      'Ingen hendelser innenfor 1,5 km. Planlagte trafikkontroller vises ikke.',
+    );
+  });
+
+  it('counts the municipality-only incidents in the note', () => {
+    expect(municipalityText(0)).toBeNull();
+    expect(municipalityText(1)).toBe('1 hendelse er bare oppgitt med kommune og vises ikke her.');
+    expect(municipalityText(4)).toBe('4 hendelser er bare oppgitt med kommune og vises ikke her.');
   });
 });

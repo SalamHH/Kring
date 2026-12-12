@@ -5,6 +5,8 @@
 import type { EventDetail } from './event';
 import type { Health, PlaceEvents } from './home';
 import type { Place, PlaceFields, Preview, SearchResult } from './places';
+import type { Digest } from './digest';
+import type { UsageName } from './usage';
 
 export type Platform = 'ios' | 'android';
 
@@ -23,6 +25,9 @@ export interface DeviceIn {
   push_token?: string | null;
   platform?: Platform | null;
   tz?: string;
+  /** The device-wide push switches (D4), only with PUT. */
+  alert_push?: boolean;
+  digest_push?: boolean;
 }
 
 export interface DeviceOut {
@@ -30,6 +35,8 @@ export interface DeviceOut {
   platform: Platform | null;
   tz: string;
   has_push_token: boolean;
+  alert_push: boolean;
+  digest_push: boolean;
 }
 
 /** An error response from the API, `{error, message}` (§8.6), or a network failure. */
@@ -75,6 +82,11 @@ export class ApiClient {
   /** POST /v1/devices. Needs no secret. */
   registerDevice(body: DeviceIn = {}): Promise<Registered> {
     return this.request('POST', '/v1/devices', { body, auth: false });
+  }
+
+  /** GET /v1/devices/me: the device and its push switches, for Innstillinger. */
+  getDevice(): Promise<DeviceOut> {
+    return this.request('GET', '/v1/devices/me');
   }
 
   /** PUT /v1/devices/me. Only the fields sent are changed; null clears push_token or platform. */
@@ -129,6 +141,21 @@ export class ApiClient {
   event(id: string, placeId?: string): Promise<EventDetail> {
     const q = placeId ? `?${query({ place_id: placeId })}` : '';
     return this.request('GET', `/v1/events/${encodeURIComponent(id)}${q}`);
+  }
+
+  /** POST /v1/events/{id}/feedback: «Feil plassering?» (F10). The server keeps one per event and place. */
+  placementFeedback(eventId: string, placeId: string): Promise<void> {
+    return this.request('POST', `/v1/events/${encodeURIComponent(eventId)}/feedback`, { body: { place_id: placeId } });
+  }
+
+  /** GET /v1/digest: the latest week that has ended, computed again on each read (D3, D10). */
+  digest(): Promise<Digest> {
+    return this.request('GET', '/v1/digest');
+  }
+
+  /** POST /v1/usage: adds 1 to today's anonymous counter for `name` (D6). */
+  usage(name: UsageName): Promise<void> {
+    return this.request('POST', '/v1/usage', { body: { name } });
   }
 
   /** GET /v1/health. A stale poll answers 503 with the same body, which is returned too. */

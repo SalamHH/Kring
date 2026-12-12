@@ -56,7 +56,8 @@
         {
           "color": "#007F82"
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,

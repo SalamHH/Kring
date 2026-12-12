@@ -17,7 +17,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 import app.retention as retention
-from app.retention import Retention, RetentionResult, delete_expired
+from app.retention import SEARCH_AFTER, Retention, RetentionResult, delete_expired
+from app.settings import Settings
 from tests.test_notify import Conn
 
 NOW = datetime(2010, 6, 15, 10, tzinfo=UTC)  # 12:00 in Oslo
@@ -154,6 +155,31 @@ async def test_the_boundaries(db: AsyncConnection) -> None:
     assert await ids(db, "SELECT day FROM usage_daily WHERE day < '2010-01-01'") == {
         date(2009, 5, 15), date(2009, 5, 16),
     }  # fmt: skip
+
+
+async def test_cached_searches_go_after_30_days_and_place_centres_at_once(db: AsyncConnection) -> None:
+    # What people typed is kept 30 days (the privacy policy); a cached place centre (cached
+    # before M2 step 13) would outlive its place, so any left are deleted. Kartverket's lookups
+    # for the police log (adrp, sted4, …) are public data and stay.
+    rows = {
+        "sok|adr|retention old": NOW - timedelta(days=30, seconds=1),
+        "sok|sted|retention new": NOW - timedelta(days=30) + timedelta(seconds=1),
+        "kpkt|59.91000|10.77000": NOW,
+        "adrp|retention|0301": NOW - timedelta(days=400),
+    }
+    for key, at in rows.items():
+        await db.execute(
+            text("INSERT INTO geocode_cache (key, value, fetched_at) VALUES (:k, '[]', :at)"),
+            {"k": key, "at": at},
+        )
+    r = await delete_expired(db, NOW)
+    assert (r.search_rows, r.point_rows) == (1, 1)
+    left = await ids(db, "SELECT key FROM geocode_cache WHERE key LIKE '%retention%' OR key LIKE 'kpkt|%'")
+    assert left == {"sok|sted|retention new", "adrp|retention|0301"}
+
+
+def test_the_search_retention_matches_the_cache_age() -> None:
+    assert SEARCH_AFTER == f"{Settings().search_cache_max_age_days} days"
 
 
 async def test_nothing_to_delete(db: AsyncConnection) -> None:

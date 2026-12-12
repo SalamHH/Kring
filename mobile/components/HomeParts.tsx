@@ -1,11 +1,27 @@
 /**
- * The parts of Hjem (§7.2): PrecisionBadge, IncidentRow, PlaceCard and the district notice row.
+ * The parts of Hjem (§7.2): PrecisionBadge, the swipe row of incidents, PlaceCard, the district
+ * notice row, and the row of the 30-day list.
  * Precision and severity are shown by shape and text, not by colour alone (§7.5).
  */
+import Feather from '@expo/vector-icons/Feather';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import type { ComponentProps } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { type ComponentProps, useRef, useState } from 'react';
+import {
+  type AccessibilityActionEvent,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type ScrollViewInstance,
+  Pressable,
+  type PressableProps,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
+import { type Digest, digestCardText, weekNumber } from '@/lib/digest';
 import {
   type EventSummary,
   impreciseText,
@@ -23,7 +39,7 @@ import { color, font, radius, spacing } from '@/theme/tokens';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
-const PLACE_ICON: Record<Template, IconName> = {
+export const PLACE_ICON: Record<Template, IconName> = {
   skole: 'school-outline',
   hjem: 'home-outline',
   hytte: 'bonfire-outline',
@@ -61,28 +77,223 @@ export function PrecisionBadge({ tier, text, large }: { tier: Tier; text?: strin
   );
 }
 
-// --- IncidentRow -----------------------------------------------------------------------------
+// --- The incident in a slide or a list row ---------------------------------------------------
 
-export function IncidentRow({ event, now, onPress }: { event: EventSummary; now: Date; onPress: () => void }) {
+/** The title with «Ny», and the precision badge with the meta text. */
+function IncidentBody({ event, meta, isNew, quiet }: { event: EventSummary; meta: string; isNew: boolean; quiet?: boolean }) {
   const severe = event.severity === 'severe';
-  const meta = incidentMeta(event, now);
+  return (
+    <View style={styles.statusBody}>
+      <View style={styles.titleRow}>
+        <Text maxFontSizeMultiplier={MAX_SCALE.body} style={[styles.incidentTitle, quiet && styles.quietTitle]}>
+          {event.title}
+        </Text>
+        {isNew ? (
+          <View style={[styles.ny, severe && styles.nyOnSevere]}>
+            <Text maxFontSizeMultiplier={MAX_SCALE.body} style={styles.nyText}>{t('swipe.new')}</Text>
+          </View>
+        ) : null}
+      </View>
+      <View style={styles.incidentMetaRow}>
+        <PrecisionBadge tier={event.precision_tier} />
+        <Text maxFontSizeMultiplier={MAX_SCALE.body} style={styles.incidentMeta}>{meta}</Text>
+      </View>
+    </View>
+  );
+}
+
+function incidentIcon(event: EventSummary, quiet?: boolean) {
+  const severe = event.severity === 'severe' && !quiet;
+  return <Ionicons name={categoryIcon(event.category)} size={20} color={severe ? color.severe : quiet ? color.muted : color.ink2} />;
+}
+
+/** «Brann · Hølandsgata, Gatenivå, ca. 150 m unna, 08:23, ny» */
+function incidentLabel(event: EventSummary, meta: string, isNew: boolean): string {
+  return [event.title, t(`tier.${event.precision_tier}`), meta.replace(' · ', ', '), isNew ? 'ny' : null]
+    .filter(Boolean)
+    .join(', ');
+}
+
+/** A row in the 30-day list: white with a border, severe in its tint, imprecise ones quiet. */
+export function EventListRow({
+  event,
+  meta,
+  isNew,
+  onPress,
+}: {
+  event: EventSummary;
+  meta: string;
+  isNew: boolean;
+  onPress: () => void;
+}) {
+  const quiet = event.relation === 'imprecise_nearby';
+  const severe = event.severity === 'severe' && !quiet;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${event.title}, ${t(`tier.${event.precision_tier}`)}, ${meta}`}
+      accessibilityLabel={incidentLabel(event, meta, isNew)}
       accessibilityHint={t('home.openHint')}
-      style={({ pressed }) => [styles.statusRow, severe ? styles.severeRow : styles.incidentRow, pressed && styles.pressed]}
-      testID={`incident-${event.id}`}
+      style={({ pressed }) => [styles.listRow, severe && styles.listRowSevere, quiet && styles.listRowQuiet, pressed && styles.pressed]}
+      testID={`row-${event.id}`}
     >
-      <Ionicons name={categoryIcon(event.category)} size={20} color={severe ? color.severe : color.ink2} />
-      <View style={styles.statusBody}>
-        <Text maxFontSizeMultiplier={MAX_SCALE.body} style={styles.incidentTitle}>{event.title}</Text>
-        <View style={styles.incidentMetaRow}>
-          <PrecisionBadge tier={event.precision_tier} />
-          <Text maxFontSizeMultiplier={MAX_SCALE.body} style={styles.incidentMeta}>{meta}</Text>
-        </View>
+      {incidentIcon(event, quiet)}
+      <IncidentBody event={event} meta={meta} isNew={isNew} quiet={quiet} />
+      <Ionicons name="chevron-forward" size={16} color={color.muted} style={styles.chevron} />
+    </Pressable>
+  );
+}
+
+// --- The swipe row (M2 step 9, #44, D1) ------------------------------------------------------
+
+/** The next slide peeks in by this much. */
+const PEEK = 28;
+const SLIDE_GAP = 8;
+
+export interface SwipeRowProps {
+  placeId: string;
+  placeLabel: string;
+  events: EventSummary[];
+  isOpened: (id: string) => boolean;
+  now: Date;
+  onOpenIncident: (e: EventSummary) => void;
+  onOpenAll: () => void;
+}
+
+/**
+ * The place's matched incidents of the last 7 days, newest first, then «Se alle hendelser».
+ * Slides are PEEK narrower than the row and snap. All slides take the height of the tallest,
+ * since the row stretches them. VoiceOver reads each as «1 av 3. …», with actions to move on.
+ */
+export function SwipeRow({ placeId, placeLabel, events, isOpened, now, onOpenIncident, onOpenAll }: SwipeRowProps) {
+  const window = useWindowDimensions();
+  // Until the row is measured: the screen less the screen and card padding and the border.
+  const [width, setWidth] = useState(window.width - 2 * spacing.screen - 2 * spacing.cardPadding - 2);
+  const [index, setIndex] = useState(0);
+  const scroller = useRef<ScrollViewInstance>(null);
+  const count = events.length + 1;
+  const slideWidth = Math.max(0, width - PEEK);
+  const step = slideWidth + SLIDE_GAP;
+
+  const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+    // The last slide can't reach the left edge, so scrolled to the end counts as the last one.
+    const atEnd = contentOffset.x + layoutMeasurement.width >= contentSize.width - 2;
+    const i = atEnd ? count - 1 : Math.round(contentOffset.x / step);
+    setIndex(Math.min(count - 1, Math.max(0, i)));
+  };
+  const goTo = (i: number) => {
+    const to = Math.min(count - 1, Math.max(0, i));
+    scroller.current?.scrollTo({ x: to * step, animated: true });
+    setIndex(to);
+  };
+  const position = (i: number) => t('swipe.position', { i: i + 1, n: count });
+
+  return (
+    <View style={styles.swipe} onLayout={onLayout}>
+      <ScrollView
+        ref={scroller}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={step}
+        snapToAlignment="start"
+        decelerationRate="fast"
+        disableIntervalMomentum
+        onScroll={onScroll}
+        scrollEventThrottle={32}
+        contentContainerStyle={styles.slides}
+        testID={`swipe-${placeId}`}
+      >
+        {events.map((e, i) => {
+          const severe = e.severity === 'severe';
+          const isNew = !isOpened(e.id);
+          const meta = incidentMeta(e, now);
+          return (
+            <Slide
+              key={e.id}
+              index={i}
+              count={count}
+              onMove={goTo}
+              onPress={() => onOpenIncident(e)}
+              accessibilityLabel={`${position(i)}. ${incidentLabel(e, meta, isNew)}`}
+              accessibilityHint={t('home.openHint')}
+              style={({ pressed }) => [
+                styles.slide,
+                { width: slideWidth },
+                severe ? styles.severeRow : styles.incidentRow,
+                pressed && styles.pressed,
+              ]}
+              testID={`incident-${e.id}`}
+            >
+              {incidentIcon(e)}
+              <IncidentBody event={e} meta={meta} isNew={isNew} />
+            </Slide>
+          );
+        })}
+        <Slide
+          index={count - 1}
+          count={count}
+          onMove={goTo}
+          onPress={onOpenAll}
+          accessibilityLabel={`${position(count - 1)}. ${t('swipe.allLabel', { label: placeLabel })}`}
+          accessibilityHint={t('swipe.allHint')}
+          style={({ pressed }) => [styles.slide, styles.allSlide, { width: slideWidth }, pressed && styles.pressed]}
+          testID={`all-${placeId}`}
+        >
+          <Feather name="list" size={20} color={color.accentStrong} />
+          <View style={styles.statusBody}>
+            <Text maxFontSizeMultiplier={MAX_SCALE.body} style={styles.allTitle}>{t('swipe.all')}</Text>
+            <Text maxFontSizeMultiplier={MAX_SCALE.body} style={styles.incidentMeta}>{t('swipe.allDetail')}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={color.accentStrong} />
+        </Slide>
+      </ScrollView>
+      <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={`dots-${placeId}`}>
+        {Array.from({ length: count }, (_, i) => (
+          <Pressable key={i} onPress={() => goTo(i)} hitSlop={8} testID={`dot-${placeId}-${i}${i === index ? '-on' : ''}`}>
+            <View style={[styles.dot, i === index && styles.dotOn]} />
+          </Pressable>
+        ))}
       </View>
+    </View>
+  );
+}
+
+/** A slide: a button, with VoiceOver actions to the next and the previous slide. */
+function Slide({
+  index,
+  count,
+  onMove,
+  ...props
+}: PressableProps & { index: number; count: number; onMove: (to: number) => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityActions={[
+        ...(index < count - 1 ? [{ name: 'next', label: t('swipe.next') }] : []),
+        ...(index > 0 ? [{ name: 'previous', label: t('swipe.previous') }] : []),
+      ]}
+      onAccessibilityAction={(e: AccessibilityActionEvent) =>
+        onMove(e.nativeEvent.actionName === 'next' ? index + 1 : index - 1)
+      }
+      {...props}
+    />
+  );
+}
+
+/** «Se siste 30 dager» under a calm row or the small-radius note (D2). */
+function ListLink({ placeId, placeLabel, onPress }: { placeId: string; placeLabel: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="link"
+      accessibilityLabel={t('swipe.calmLinkLabel', { label: placeLabel })}
+      style={({ pressed }) => [styles.listLink, pressed && styles.pressed]}
+      testID={`calm-link-${placeId}`}
+    >
+      <Text maxFontSizeMultiplier={MAX_SCALE.body} style={styles.listLinkText}>{t('swipe.calmLink')}</Text>
+      <Ionicons name="chevron-forward" size={14} color={color.accentStrong} />
     </Pressable>
   );
 }
@@ -96,11 +307,14 @@ export interface PlaceCardProps {
   newCount: number;
   failed: boolean;
   now: Date;
+  isOpened: (id: string) => boolean;
   onEdit: () => void;
   onOpenIncident: (e: EventSummary) => void;
+  /** Opens the 30-day list. */
+  onOpenList: () => void;
 }
 
-export function PlaceCard({ place, status, newCount, failed, now, onEdit, onOpenIncident }: PlaceCardProps) {
+export function PlaceCard({ place, status, newCount, failed, now, isOpened, onEdit, onOpenIncident, onOpenList }: PlaceCardProps) {
   const large = useLargeText();
   const meta = placeMeta(place);
   const badge = newCount > 0 ? t('place.new', { n: newCount }) : null;
@@ -128,17 +342,31 @@ export function PlaceCard({ place, status, newCount, failed, now, onEdit, onOpen
         {!large && badge ? <NewBadge id={place.id} text={badge} /> : null}
       </Pressable>
 
-      {status?.kind === 'incident' ? (
-        <IncidentRow event={status.event} now={now} onPress={() => onOpenIncident(status.event)} />
+      {status?.kind === 'incidents' ? (
+        <SwipeRow
+          placeId={place.id}
+          placeLabel={place.label}
+          events={status.events}
+          isOpened={isOpened}
+          now={now}
+          onOpenIncident={onOpenIncident}
+          onOpenAll={onOpenList}
+        />
       ) : status?.kind === 'imprecise' ? (
-        <View style={[styles.statusRow, styles.calmRow]} accessible testID={`imprecise-${place.id}`}>
-          <Ionicons name="radio-outline" size={20} color={color.muted} />
-          <Text maxFontSizeMultiplier={MAX_SCALE.body} style={[styles.statusText, styles.statusBody]}>{impreciseText(status.count)}</Text>
+        <View>
+          <View style={[styles.statusRow, styles.calmRow]} accessible testID={`imprecise-${place.id}`}>
+            <Ionicons name="radio-outline" size={20} color={color.muted} />
+            <Text maxFontSizeMultiplier={MAX_SCALE.body} style={[styles.statusText, styles.statusBody]}>{impreciseText(status.count)}</Text>
+          </View>
+          <ListLink placeId={place.id} placeLabel={place.label} onPress={onOpenList} />
         </View>
       ) : status?.kind === 'calm' ? (
-        <View style={[styles.statusRow, styles.calmRow]} accessible testID={`calm-${place.id}`}>
-          <Ionicons name="checkmark-circle-outline" size={20} color={color.accent} />
-          <Text maxFontSizeMultiplier={MAX_SCALE.body} style={[styles.statusText, styles.statusBody]}>{t('place.calm')}</Text>
+        <View>
+          <View style={[styles.statusRow, styles.calmRow]} accessible testID={`calm-${place.id}`}>
+            <Ionicons name="checkmark-circle-outline" size={20} color={color.accent} />
+            <Text maxFontSizeMultiplier={MAX_SCALE.body} style={[styles.statusText, styles.statusBody]}>{t('place.calm')}</Text>
+          </View>
+          <ListLink placeId={place.id} placeLabel={place.label} onPress={onOpenList} />
         </View>
       ) : failed ? (
         <View style={[styles.statusRow, styles.calmRow]} accessible>
@@ -155,6 +383,31 @@ function NewBadge({ id, text }: { id: string; text: string }) {
       <Text maxFontSizeMultiplier={MAX_SCALE.body} style={styles.newBadgeText}>
         {text}
       </Text>
+    </View>
+  );
+}
+
+// --- The digest card (M2 step 10, D3) -------------------------------------------------------
+
+/** «Ukesammendrag · uke 49», the week's totals and «Se hele uken», which opens the week screen. */
+export function DigestCard({ digest, onOpen }: { digest: Digest; onOpen: () => void }) {
+  const title = t('digest.title', { n: weekNumber(digest.week) });
+  const text = digestCardText(digest);
+  return (
+    <View style={styles.digest} testID="digest-card">
+      <View accessible accessibilityLabel={`${title}. ${text}`}>
+        <Text maxFontSizeMultiplier={MAX_SCALE.body} style={styles.digestOver}>{title}</Text>
+        <Text maxFontSizeMultiplier={MAX_SCALE.body} style={styles.digestText} testID="digest-text">{text}</Text>
+      </View>
+      <Pressable
+        onPress={onOpen}
+        accessibilityRole="link"
+        accessibilityHint={t('digest.openHint')}
+        style={({ pressed }) => [styles.digestLink, pressed && styles.pressed]}
+        testID="digest-open"
+      >
+        <Text maxFontSizeMultiplier={MAX_SCALE.body} style={styles.digestLinkText}>{t('digest.open')}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -253,6 +506,55 @@ const styles = StyleSheet.create({
   incidentTitle: { fontFamily: font.body[600], fontSize: 14, lineHeight: 20, color: color.ink },
   incidentMetaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   incidentMeta: { fontFamily: font.body[400], fontSize: 13, color: color.muted },
+  quietTitle: { fontFamily: font.body[500], color: color.ink2 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
+  ny: { backgroundColor: color.severeTint, borderRadius: radius.badge, paddingHorizontal: 6, paddingVertical: 1, marginTop: 2 },
+  nyOnSevere: { backgroundColor: color.surface },
+  nyText: { fontFamily: font.body[700], fontSize: 11, color: color.severe },
+
+  swipe: { gap: 10 },
+  slides: { gap: SLIDE_GAP },
+  slide: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderRadius: radius.inner, padding: 12, minHeight: 44 },
+  allSlide: { backgroundColor: color.surface, borderWidth: 1, borderColor: color.border, alignItems: 'center' },
+  allTitle: { fontFamily: font.body[600], fontSize: 14, lineHeight: 20, color: color.accentStrong },
+  dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, height: 8 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: color.borderStrong },
+  dotOn: { width: 16, backgroundColor: color.accent },
+  listLink: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 44, alignSelf: 'flex-start', marginBottom: -12 },
+  listLinkText: { fontFamily: font.body[500], fontSize: 14, color: color.accentStrong },
+
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    padding: 12,
+    borderRadius: radius.inner,
+    borderWidth: 1,
+    borderColor: color.border,
+    backgroundColor: color.surface,
+    minHeight: 44,
+  },
+  listRowSevere: { backgroundColor: color.severeTint, borderColor: color.severeTint },
+  listRowQuiet: { backgroundColor: color.calmTint, borderColor: color.calmTint },
+  chevron: { alignSelf: 'center' },
+
+  digest: { backgroundColor: color.accentTint, borderRadius: radius.card, padding: spacing.cardPadding, gap: 6 },
+  digestOver: {
+    fontFamily: font.body[600],
+    fontSize: 12,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: color.accentStrong,
+    marginBottom: 6,
+  },
+  digestText: { fontFamily: font.body[400], fontSize: 15, lineHeight: 22, color: color.ink },
+  digestLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', marginBottom: -10, marginTop: -4 },
+  digestLinkText: {
+    fontFamily: font.body[600],
+    fontSize: 14,
+    color: color.accentStrong,
+    textDecorationLine: 'underline',
+  },
 
   notice: {
     flexDirection: 'row',

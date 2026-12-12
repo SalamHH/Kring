@@ -1,21 +1,23 @@
 /**
  * Hendelse (F5, §7.3, D12), top to bottom: category and status chips, the title and «gate, område
  * · dato tid», the map with the dashed place circle and the incident's uncertainty ring (never a
- * pin without a ring) and its legend, «Hvor presist er dette?», «Hvorfor fikk jeg dette?», the
- * police updates with times, «Del med familien» and «Færre slike varsler», and the source line.
+ * pin without a ring) and its legend, «Hvor presist er dette?» with «Feil plassering?» (F10),
+ * «Hvorfor fikk jeg dette?», the police updates with times, «Del med familien» and «Færre slike
+ * varsler», and the source line.
  * District notices (D2) use the same screen without the map and the precision card.
  *
  * Opened from Hjem with `{id, place}`, from a notice row with `{id}`, and from a tapped push
- * (lib/pushLinks.ts). Opening it marks the incident as seen («N ny»).
+ * (lib/pushLinks.ts). Opening it marks the incident as seen («N ny») and counts `incident_open` (D6).
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrecisionBadge } from '@/components/HomeParts';
 import { PlaceMap } from '@/components/PlaceMap';
+import { PlacementFeedback } from '@/components/PlacementFeedback';
 import { ApiError } from '@/lib/api';
 import { errorText } from '@/lib/errors';
 import {
@@ -38,7 +40,9 @@ import { radiusShort, type Tier } from '@/lib/home';
 import { openedStore } from '@/lib/openedFile';
 import type { Place } from '@/lib/places';
 import { session } from '@/lib/session';
+import { mapLink } from '@/lib/mapLink';
 import { t } from '@/lib/strings';
+import { ping } from '@/lib/usage';
 import { MAX_SCALE, useLargeText } from '@/lib/textScale';
 import { color, font, radius, spacing } from '@/theme/tokens';
 
@@ -72,8 +76,13 @@ export default function EventScreen() {
   const [state, setState] = useState<Load>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
+  // Counted once per opening (D6), also when React runs the effect twice in development.
+  const counted = useRef<string | null>(null);
   useEffect(() => {
     openedStore.markOpened(id);
+    if (counted.current === id) return;
+    counted.current = id;
+    ping('incident_open');
   }, [id]);
 
   useEffect(() => {
@@ -94,6 +103,7 @@ export default function EventScreen() {
       <Pressable
         onPress={back}
         accessibilityRole="button"
+        accessibilityLabel={t('event.back')}
         style={({ pressed }) => [styles.back, pressed && styles.pressed]}
         testID="event-back"
       >
@@ -136,6 +146,7 @@ export default function EventScreen() {
 }
 
 function EventBody({ event: e, place, onFewer }: { event: EventDetail; place: Place | null; onFewer: (p: Place) => void }) {
+  const router = useRouter();
   const large = useLargeText();
   const notice = isNotice(e);
   const status = statusText(e.is_active);
@@ -193,6 +204,10 @@ function EventBody({ event: e, place, onFewer }: { event: EventDetail; place: Pl
             dashed
             incident={incident}
             height={230}
+            testID="event-map"
+            onOpen={() =>
+              router.push(mapLink({ place: mapPlace, incident, dashed: true, label: place?.label ?? e.title }))
+            }
             accessibilityLabel={
               place
                 ? t('event.mapLabel', { place: place.label, uncertainty: uncertaintyText(uncertainty) })
@@ -233,6 +248,13 @@ function EventBody({ event: e, place, onFewer }: { event: EventDetail; place: Pl
               </View>
             ))}
           </View>
+          {/* «Feil plassering?» (F10): only for an incident with a point, seen for one of your places. */}
+          {place && hasPoint(e) ? (
+            <>
+              <View style={styles.divider} />
+              <PlacementFeedback eventId={e.id} placeId={place.id} />
+            </>
+          ) : null}
         </View>
       ) : null}
 

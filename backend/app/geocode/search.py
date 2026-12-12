@@ -158,16 +158,9 @@ async def search(
     return merged[:MAX_RESULTS]
 
 
-async def kommune_for_punkt(
-    client: KartverketClient, cache: GeocodeCache, lat: float, lon: float
-) -> str | None:
-    """The kommunenummer of the point, or None if it lies in no municipality. Cached per point
-    rounded to 5 decimals (about 1 m), including «none». LookupFailed propagates, uncached."""
-    key = f"kpkt|{lat:.5f}|{lon:.5f}"
-    value = await cache.get(key)
-    if value is not MISS:
-        return value
+async def kommune_for_punkt(client: KartverketClient, lat: float, lon: float) -> str | None:
+    """The kommunenummer of the point, or None if it lies in no municipality. Not cached: the
+    point is a place's centre, which must not outlive the place (§8.8, M2 step 13), and places are
+    created or moved seldom. LookupFailed propagates."""
     data = await client.kommune_for_punkt(round(lat, 5), round(lon, 5))
-    knr = data.get("kommunenummer") if data else None
-    await cache.put(key, knr)
-    return knr
+    return data.get("kommunenummer") if data else None

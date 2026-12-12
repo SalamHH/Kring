@@ -1,0 +1,101 @@
+# M2 step 12 (#55, D16): the full-screen map, opened from the small map on Nytt sted and on
+# Hendelse, with the e2e-kart incident at Tøyen from fixtures/up.sql (run through
+# `npm run test:e2e`). Zooms with a double tap, drags, re-centres and closes. The camera itself
+# is checked in jest (Map.test.tsx); here, that the screen opens, takes the gestures and closes
+# back to where it came from. Only touches places named «E2E …».
+appId: no.kring.app
+name: Kart – full skjerm fra Nytt sted og Hendelse
+---
+- runFlow: open-dev-build.yaml
+
+# From Nytt sted, before the place is saved
+- tapOn:
+    id: "add-place"
+- tapOn:
+    id: "search-input"
+- inputText: "Tøyen skole"
+- extendedWaitUntil:
+    visible:
+      id: "search-result-0"
+    timeout: 10000
+- tapOn:
+    id: "search-result-0"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "radius-label"
+    direction: DOWN
+- tapOn: "Kart: Tøyen skole, 1,0 km rundt"
+- extendedWaitUntil:
+    visible:
+      id: "map-recenter"
+    timeout: 10000
+- assertVisible: "Tilbake til stedet"
+- assertVisible:
+    id: "map-title"
+- assertVisible: "Kartdata fra OpenStreetMap og OpenMapTiles.*"
+- doubleTapOn:
+    id: "full-map"
+- swipe:
+    from:
+      id: "full-map"
+    direction: LEFT
+    duration: 600
+- tapOn:
+    id: "map-recenter"
+- tapOn:
+    id: "map-close"
+- extendedWaitUntil:
+    visible:
+      id: "radius-label"
+    timeout: 10000
+- tapOn:
+    id: "cancel"
+
+# From Hendelse
+- runFlow:
+    file: hjem-place.yaml
+    env:
+      LABEL: "E2E kart"
+      TEMPLATE: "annet"
+      SMALL: "no"
+      PLACE: "Tøyen skole"
+- scrollUntilVisible:
+    element: "\\d+ av \\d+\\. Innbrudd · Tøyenparken, .*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "\\d+ av \\d+\\. Innbrudd · Tøyenparken, .*"
+- extendedWaitUntil:
+    visible:
+      id: "event-map"
+    timeout: 10000
+- tapOn: "Kart: E2E kart og hendelsen, ±200 m"
+- extendedWaitUntil:
+    visible:
+      id: "map-recenter"
+    timeout: 10000
+- assertVisible: "Tilbake til stedet"
+- assertVisible: "E2E kart"
+- doubleTapOn:
+    id: "full-map"
+- swipe:
+    from:
+      id: "full-map"
+    direction: UP
+    duration: 600
+- tapOn:
+    id: "map-recenter"
+- tapOn:
+    id: "map-close"
+- extendedWaitUntil:
+    visible:
+      id: "event-title"
+    timeout: 10000
+- tapOn:
+    id: "event-back"
+
+- runFlow:
+    file: hjem-delete.yaml
+    env:
+      LABEL: "E2E kart"
+      PLACE: "Tøyen skole"

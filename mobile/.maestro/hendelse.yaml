@@ -1,7 +1,8 @@
 # M1 step 11 (F5, D12): Hendelse with the test data from fixtures/up.sql (run through
 # `npm run test:e2e`). Opens the incident from Hjem and checks each section from top to bottom,
-# opens the share sheet, follows «Færre slike varsler» to the place with the category pointed out,
-# and opens the district notice (no map, no precision card). Only touches places named «E2E …».
+# sends «Feil plassering?» (M2 step 11, F10), opens the share sheet, follows «Færre slike
+# varsler» to the place with the category pointed out, and opens the district notice (no map, no
+# precision card). Only touches places named «E2E …».
 appId: no.kring.app
 name: Hendelse – seksjoner, del, færre slike varsler og varsel fra distriktet
 ---
@@ -13,10 +14,12 @@ name: Hendelse – seksjoner, del, færre slike varsler og varsel fra distriktet
       TEMPLATE: "annet"
       SMALL: "no"
 
+# Centred, so the slide isn't under the pinned «Legg til sted» when tapped.
 - scrollUntilVisible:
-    element: "Innbrudd · Kikutstua, Gatenivå, .*"
-    direction: UP
-- tapOn: "Innbrudd · Kikutstua, Gatenivå, .*"
+    element: "1 av \\d\\. Innbrudd · Kikutstua, Gatenivå, .*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "1 av \\d\\. Innbrudd · Kikutstua, Gatenivå, .*"
 - extendedWaitUntil:
     visible:
       id: "event-title"
@@ -26,7 +29,8 @@ name: Hendelse – seksjoner, del, færre slike varsler og varsel fra distriktet
 - assertVisible: "Innbrudd"
 - assertVisible: "Pågår"
 - assertVisible: "Innbrudd · Kikutstua"
-- assertVisible: "Kikutstua · \\w+\\. \\d+\\. \\w+\\.? \\d\\d:\\d\\d"
+# Weekday and month as letters: \w misses «ø» in «lør.» and «søn.».
+- assertVisible: "Kikutstua · \\p{L}+\\. \\d+\\. \\p{L}+\\.? \\d\\d:\\d\\d"
 - assertVisible: "Kart: E2E 1 km og hendelsen, ±200 m"
 - assertVisible: "E2E 1 km · 1 km"
 - assertVisible: "Hendelsen · ±200 m"
@@ -40,6 +44,21 @@ name: Hendelse – seksjoner, del, færre slike varsler og varsel fra distriktet
 - scrollUntilVisible:
     element: "Bare bydel eller større område"
     direction: DOWN
+
+# «Feil plassering?» (F10): one tap, then thanks. `psql`: one placement_feedback row for the
+# incident and «E2E 1 km» (fixtures/down.sql removes it afterwards).
+- scrollUntilVisible:
+    element:
+      id: "wrong-place"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "wrong-place"
+- extendedWaitUntil:
+    visible: "Takk, vi ser på det"
+    timeout: 10000
+- assertNotVisible:
+    id: "wrong-place"
 
 # «Hvorfor fikk jeg dette?»: matched, but Innbrudd is not severe, so no push
 - scrollUntilVisible:
@@ -97,9 +116,11 @@ name: Hendelse – seksjoner, del, færre slike varsler og varsel fra distriktet
 # Back to Hjem, then the district notice: the same screen without the map and precision card
 - tapOn:
     id: "event-back"
+# Centred, so the row isn't under the pinned «Legg til sted» when tapped.
 - scrollUntilVisible:
     element: "Fra politidistriktet: Savnet · Oslo politidistrikt, .*"
     direction: DOWN
+    centerElement: true
 - tapOn: "Fra politidistriktet: Savnet · Oslo politidistrikt, .*"
 - extendedWaitUntil:
     visible: "Savnet · Oslo politidistrikt"

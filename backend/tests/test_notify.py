@@ -224,11 +224,14 @@ async def env(db: AsyncConnection) -> AsyncIterator[Env]:
 # --- the basic path ------------------------------------------------------------------------
 
 
-async def test_a_severe_matching_event_is_pushed_once(env: Env) -> None:
+async def test_a_severe_matching_event_is_pushed_once(env: Env, caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level("INFO", logger="app.notify")
     device = await env.device()
     pid = await env.place(device, label="Hjemme")
     eid = await env.event()
     res = await env.run()
+    # The log names the event and the place, never the push text with the label (§8.8).
+    assert f"push: event {eid} → place {pid}" in caplog.text and "Hjemme" not in caplog.text
     assert (res.events, res.planned, res.sent, res.failed) == (1, 1, 1, 0)
     [m] = env.expo.messages
     assert m["to"] == await env.token(device)

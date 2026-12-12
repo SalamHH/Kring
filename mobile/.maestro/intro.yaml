@@ -1,0 +1,48 @@
+# M2 step 6 (D5): the intro on a fresh install, «Kom i gang», then Hjem; after a restart, Hjem
+# straight away. It wipes the app's data and the simulator's keychain, so it runs only on the
+# «iPhone 17 E2E» simulator: `npm run test:e2e -- --sim "iPhone 17 E2E"` (D14).
+appId: no.kring.app
+name: Intro – første oppstart, «Kom i gang» og Hjem
+tags:
+  - fresh-install
+---
+# The guard: scripts/e2e.sh sets KRING_E2E_SIM to the simulator's name.
+- assertTrue:
+    condition: ${typeof KRING_E2E_SIM !== 'undefined' && KRING_E2E_SIM === 'iPhone 17 E2E'}
+    label: "Runs only on the «iPhone 17 E2E» simulator"
+
+# A fresh install: no app data (the intro flag) and no device secret in the keychain.
+- clearKeychain
+- launchApp:
+    clearState: true
+- runFlow: open-dev-build.yaml
+- assertVisible:
+    id: "intro-start"
+- assertVisible: "Ingen konto\\. Ingen sporing\\. Vi vet ikke hvem du er\\."
+- assertVisible: "Stedene du legger til, og en push-token.*"
+- assertVisible: ".*Kring er ikke tilknyttet politiet\\."
+- assertVisible:
+    id: "intro-policy"
+- assertNotVisible:
+    id: "add-place"
+
+# «Kom i gang» opens Hjem, which registers the device.
+- tapOn:
+    id: "intro-start"
+- extendedWaitUntil:
+    visible:
+      id: "add-place"
+    timeout: 15000
+- assertVisible: "Dine steder"
+- extendedWaitUntil:
+    visible:
+      id: "device-status"
+      text: "Enhet [0-9a-f]{8} · push: .*"
+    timeout: 15000
+
+# After a restart, Hjem comes straight away.
+- stopApp
+- runFlow: open-dev-build.yaml
+- assertVisible: "Dine steder"
+- assertNotVisible:
+    id: "intro-start"

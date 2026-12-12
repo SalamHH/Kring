@@ -274,7 +274,7 @@ async def test_eleventh_place_is_409(env: Env) -> None:
     for i in range(10):
         r = await env.client.post("/v1/places", headers=me, json=place(label=f"Sted {i}"))
         assert r.status_code == 201
-    assert env.kv.calls == 1  # the point lookup is cached
+    assert env.kv.calls == 10  # the point lookup is not cached (M2 step 13)
     r = await env.client.post("/v1/places", headers=me, json=place(label="Sted 11"))
     assert r.status_code == 409 and r.json()["error"] == "place_limit"
     assert await env.scalar("SELECT count(*) FROM places") == 10
@@ -300,9 +300,14 @@ async def test_place_in_no_municipality(env: Env) -> None:
     r = await env.client.post("/v1/places", headers=me, json=place(label="Båten", **NORDSJOEN))
     assert r.status_code == 201
     assert r.json()["kommunenummer"] is None and r.json()["covered"] is False
-    key = f"kpkt|{NORDSJOEN['lat']:.5f}|{NORDSJOEN['lon']:.5f}"
-    # «In no municipality» is a real answer, so it is cached (as NULL).
-    assert await env.scalar("SELECT count(*) FROM geocode_cache WHERE key = :k AND value IS NULL", k=key) == 1
+
+
+async def test_a_places_centre_is_not_cached(env: Env) -> None:
+    # The municipality lookup would keep the centre after the place is deleted (§8.8, M2 step 13).
+    me = await env.device()
+    pid = (await env.client.post("/v1/places", headers=me, json=place())).json()["id"]
+    await env.client.patch(f"/v1/places/{pid}", headers=me, json=TRONDHEIM)
+    assert await env.scalar("SELECT count(*) FROM geocode_cache") == 0
 
 
 async def test_kartverket_failure_on_create_is_502_and_saves_nothing(env: Env) -> None:

@@ -17,4 +17,7 @@ export const openedStore = new OpenedStore({
       })
       .catch((e) => console.warn('opened: could not save the list', e));
   },
+  remove: () => {
+    if (file.exists) file.delete();
+  },
 });

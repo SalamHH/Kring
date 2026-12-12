@@ -1,4 +1,5 @@
-# Helper: one place at Kikut named ${LABEL}, template ${TEMPLATE}; SMALL=yes drags the radius under 1 km.
+# Helper: one place named ${LABEL}, template ${TEMPLATE}, at the first search result for ${PLACE}
+# (Kikut if not given); SMALL=yes drags the radius under 1 km.
 appId: no.kring.app
 tags:
   - helper
@@ -7,14 +8,14 @@ tags:
     id: "add-place"
 - tapOn:
     id: "search-input"
-- inputText: "Kikut"
+- inputText: "${typeof PLACE === 'undefined' ? 'Kikut' : PLACE}"
 - extendedWaitUntil:
     visible:
       id: "search-result-0"
     timeout: 10000
 - tapOn:
     id: "search-result-0"
-- assertVisible: ".*Kikut · Ås, Oslo.*"
+- assertVisible: ".*${typeof PLACE === 'undefined' ? 'Kikut' : PLACE} · .*Oslo.*"
 - tapOn:
     id: "template-${TEMPLATE}"
 - tapOn:
@@ -43,8 +44,11 @@ tags:
     when:
       visible: "Allow"
     commands:
-      - tapOn: "Allow"
+      # Optional: iOS may close the prompt before the tap lands.
+      - tapOn:
+          text: "Allow"
+          optional: true
 - scrollUntilVisible:
-    element: "${LABEL}, Kikut · .*"
+    element: "${LABEL}, ${typeof PLACE === 'undefined' ? 'Kikut' : PLACE} · .*"
     direction: DOWN
     timeout: 15000

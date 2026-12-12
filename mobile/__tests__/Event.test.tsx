@@ -8,6 +8,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Share } from 'react-native';
 
 import EventScreen from '@/app/event/[id]';
+import { resetSentFeedback } from '@/components/PlacementFeedback';
 import { ApiError } from '@/lib/api';
 import type { EventDetail } from '@/lib/event';
 import { ALL_DAY, type Place, TEMPLATES } from '@/lib/places';
@@ -31,7 +32,7 @@ jest.mock('expo-router', () => ({
 }));
 const mockMarkOpened = jest.fn();
 jest.mock('@/lib/openedFile', () => ({ openedStore: { markOpened: (id: string) => mockMarkOpened(id) } }));
-const mockApi = { event: jest.fn(), listPlaces: jest.fn() };
+const mockApi = { event: jest.fn(), listPlaces: jest.fn(), usage: jest.fn(), placementFeedback: jest.fn() };
 jest.mock('@/lib/session', () => ({ session: { call: (fn: (api: unknown) => unknown) => fn(mockApi) } }));
 
 const at = (d: number, h: number, m: number) => new Date(2026, 10, d, h, m).toISOString();
@@ -248,5 +249,70 @@ describe('Hendelse', () => {
     mockRouter.canGoBack.mockReturnValue(false);
     await fireEvent.press(screen.getByTestId('event-back'));
     expect(mockRouter.replace).toHaveBeenCalledWith('/');
+  });
+});
+
+describe('«Feil plassering?» (F10) and the open count (D6)', () => {
+  beforeEach(() => {
+    resetSentFeedback();
+    mockApi.usage.mockResolvedValue(undefined);
+    mockApi.placementFeedback.mockResolvedValue(undefined);
+  });
+
+  it('is shown for an incident with a point, opened for a place', async () => {
+    await show({ id: '26rj6c', place: 'p1' });
+    expect(screen.getByRole('button', { name: 'Feil plassering?' })).toBeOnTheScreen();
+  });
+
+  it('is not shown without a place', async () => {
+    await show({ id: '26rj6c' });
+    expect(screen.getByTestId('event-precision')).toBeOnTheScreen();
+    expect(screen.queryByTestId('wrong-place')).not.toBeOnTheScreen();
+  });
+
+  it('is not shown for an incident placed only in a municipality', async () => {
+    mockApi.event.mockResolvedValue({ ...FIRE, lat: null, lon: null, uncertainty_m: null, precision_tier: 'bydel' });
+    await show({ id: '26rj6c', place: 'p1' });
+    expect(screen.getByTestId('event-precision')).toBeOnTheScreen();
+    expect(screen.queryByTestId('wrong-place')).not.toBeOnTheScreen();
+  });
+
+  it('is not shown for a district notice', async () => {
+    mockApi.event.mockResolvedValue(NOTICE);
+    await show({ id: NOTICE.id, place: 'p1' });
+    expect(screen.queryByTestId('wrong-place')).not.toBeOnTheScreen();
+  });
+
+  it('sends the place once, then thanks; a second tap does nothing', async () => {
+    await show({ id: '26rj6c', place: 'p1' });
+    await fireEvent.press(screen.getByTestId('wrong-place'));
+    await act(async () => {});
+    expect(mockApi.placementFeedback).toHaveBeenCalledWith('26rj6c', 'p1');
+    expect(screen.getByTestId('wrong-place-thanks').props.accessibilityLabel).toBe('Takk, vi ser på det');
+    expect(screen.queryByTestId('wrong-place')).not.toBeOnTheScreen();
+    expect(mockApi.placementFeedback).toHaveBeenCalledTimes(1);
+  });
+
+  it('can be tried again when the send fails', async () => {
+    mockApi.placementFeedback.mockRejectedValueOnce(new ApiError(0, 'network', 'offline'));
+    await show({ id: '26rj6c', place: 'p1' });
+    await fireEvent.press(screen.getByTestId('wrong-place'));
+    await act(async () => {});
+    expect(screen.getByTestId('wrong-place-error')).toHaveTextContent(
+      'Fikk ikke sendt. Ingen forbindelse. Sjekk nettet og prøv igjen.',
+    );
+    await fireEvent.press(screen.getByTestId('wrong-place'));
+    await act(async () => {});
+    expect(mockApi.placementFeedback).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('wrong-place-thanks')).toBeOnTheScreen();
+  });
+
+  it('counts incident_open once when Hendelse opens, and a failed count is silent', async () => {
+    mockApi.usage.mockRejectedValue(new ApiError(0, 'network', 'offline'));
+    await show({ id: '26rj6c', place: 'p1' });
+    await act(async () => {});
+    expect(mockApi.usage.mock.calls).toEqual([['incident_open']]);
+    expect(screen.getByTestId('event-title')).toHaveTextContent('Brann · Hølandsgata');
+    expect(screen.queryByText(/Ingen forbindelse/)).toBeNull();
   });
 });

@@ -1,0 +1,61 @@
+# M2 step 8 (§8.8, D14): «Slett alle data». Creates «E2E slett», deletes all data, and checks that
+# the app is back at the intro, also after a restart. It deletes the whole device, so it runs
+# only on the «iPhone 17 E2E» simulator: `npm run test:e2e -- --sim "iPhone 17 E2E"`.
+appId: no.kring.app
+name: Slett alle data – stedet, enheten og telefonen
+tags:
+  - fresh-install
+---
+# The guard: scripts/e2e.sh sets KRING_E2E_SIM to the simulator's name.
+- assertTrue:
+    condition: ${typeof KRING_E2E_SIM !== 'undefined' && KRING_E2E_SIM === 'iPhone 17 E2E'}
+    label: "Runs only on the «iPhone 17 E2E» simulator"
+
+- runFlow: open-dev-build.yaml
+# After intro.yaml or an earlier run of this flow, the app may be at the intro.
+- runFlow:
+    when:
+      visible:
+        id: "intro-start"
+    commands:
+      - tapOn:
+          id: "intro-start"
+      - extendedWaitUntil:
+          visible:
+            id: "add-place"
+          timeout: 15000
+- runFlow:
+    file: hjem-place.yaml
+    env:
+      LABEL: "E2E slett"
+      TEMPLATE: "annet"
+      SMALL: "no"
+
+# Innstillinger → «Slett alle data»
+- tapOn: "Innstillinger"
+- scrollUntilVisible:
+    element:
+      id: "open-delete"
+    direction: DOWN
+- tapOn:
+    id: "open-delete"
+- assertVisible: "Dette slettes for godt:"
+- assertVisible: "Stedene dine.*"
+- assertVisible: "Den anonyme enheten hos Kring.*"
+- tapOn:
+    id: "delete-all"
+# It asks once more.
+- assertVisible: "Slette alle data\\?"
+- tapOn: "Slett"
+- extendedWaitUntil:
+    visible:
+      id: "intro-start"
+    timeout: 15000
+- assertNotVisible:
+    id: "add-place"
+
+# The intro flag is gone too: after a restart the intro comes again.
+- stopApp
+- runFlow: open-dev-build.yaml
+- assertVisible:
+    id: "intro-start"

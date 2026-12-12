@@ -1,0 +1,65 @@
+# M2 step 10 (#20, D3): the digest card on Hjem and the week screen, with the week incidents at
+# Sognsvann from fixtures/up.sql (run through `npm run test:e2e`). Creates «E2E uke» there, checks
+# the card's counts, opens the week screen, and from it the place's 30-day list. The counts are
+# exact because the local database has no other incidents in that week; a local poller running
+# would add real ones. Only touches places named «E2E …».
+appId: no.kring.app
+name: Ukesammendrag – kortet på Hjem, uken og stedets liste
+---
+- runFlow: open-dev-build.yaml
+- runFlow:
+    file: hjem-place.yaml
+    env:
+      LABEL: "E2E uke"
+      TEMPLATE: "annet"
+      SMALL: "no"
+      PLACE: "Sognsvann"
+
+# The card, below the places: Brann (severe) and Tyveri matched; Trafikk hidden from Annet.
+- scrollUntilVisible:
+    element:
+      id: "digest-card"
+    direction: DOWN
+    centerElement: true
+- assertVisible: "Ukesammendrag · uke \\d+\\. 2 hendelser rundt stedene dine, 1 alvorlig\\. Trafikk og planlagte kontroller er skjult\\."
+- tapOn: "Se hele uken"
+
+# The week screen
+- extendedWaitUntil:
+    visible:
+      id: "week-summary"
+    timeout: 10000
+- assertVisible: "Uke \\d+"
+- assertVisible: "\\d+\\. \\p{L}+\\.?–\\d+\\. \\p{L}+\\.?, fra søndag kl\\. 18 til søndag kl\\. 18"
+- assertVisible: "2 hendelser rundt stedene dine, 1 alvorlig\\. 1 til er bare oppgitt med bydel\\. Trafikk og planlagte kontroller er skjult\\."
+- scrollUntilVisible:
+    element: "E2E uke, 2 hendelser · 1 alvorlig · 1 bare med bydel"
+    direction: DOWN
+    centerElement: true
+
+# … which opens the place's 30-day list
+- tapOn: "E2E uke, 2 hendelser · 1 alvorlig · 1 bare med bydel"
+- extendedWaitUntil:
+    visible:
+      id: "list-summary"
+    timeout: 10000
+- assertVisible: "E2E uke"
+- assertVisible: ".*2 hendelser innenfor 1 km, 1 alvorlig\\. Trafikk og planlagte kontroller er skjult\\."
+- tapOn:
+    id: "list-back"
+- extendedWaitUntil:
+    visible:
+      id: "week-summary"
+    timeout: 10000
+- tapOn:
+    id: "week-back"
+- extendedWaitUntil:
+    visible:
+      id: "add-place"
+    timeout: 10000
+
+- runFlow:
+    file: hjem-delete.yaml
+    env:
+      LABEL: "E2E uke"
+      PLACE: "Sognsvann"

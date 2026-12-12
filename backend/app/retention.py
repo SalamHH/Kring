@@ -7,6 +7,10 @@ its work at most once a day.
 - **Events** whose last message is older than 13 months are deleted, with their messages and
   notifications (cascade) and their `placement_feedback` rows.
 - **Usage counters** (`usage_daily`) for days more than 13 months back are deleted.
+- **Address searches** cached in `geocode_cache` (`sok|…`, what people typed) are deleted 30 days
+  after they were fetched, as the privacy policy says (M2 step 13). So are any `kpkt|…` rows: the
+  municipality lookups for place centres, cached before step 13 and no longer cached at all, since
+  they keep a place's centre after the place is deleted.
 
 **Once a day**: the job claims today (Europe/Oslo) in `job_runs` in the same transaction as the
 deletions. A second cycle the same day, or a restarted worker, finds the day taken and does
@@ -37,6 +41,7 @@ JOB = "retention"
 DEVICE_AFTER = "12 months"
 EVENT_AFTER = "13 months"
 USAGE_AFTER = "13 months"
+SEARCH_AFTER = "30 days"  # Settings.search_cache_max_age_days
 
 
 @dataclass
@@ -51,13 +56,16 @@ class RetentionResult:
     event_notifications: int = 0
     event_feedback: int = 0
     usage_rows: int = 0
+    search_rows: int = 0
+    point_rows: int = 0
 
     def summary(self) -> str:
         return (
             f"{self.devices} devices ({self.places} places, {self.device_notifications} notifications,"
             f" {self.digest_sends} digest sends, {self.device_feedback} feedback),"
             f" {self.events} events ({self.event_messages} messages, {self.event_notifications}"
-            f" notifications, {self.event_feedback} feedback), {self.usage_rows} usage rows"
+            f" notifications, {self.event_feedback} feedback), {self.usage_rows} usage rows,"
+            f" {self.search_rows} cached searches, {self.point_rows} cached place centres"
         )
 
 
@@ -121,6 +129,13 @@ async def delete_expired(conn: AsyncConnection, now: datetime) -> RetentionResul
         WHERE day < CAST((CAST(:now AS timestamptz) AT TIME ZONE 'Europe/Oslo')::date
                          - interval '{USAGE_AFTER}' AS date)
     """)
+
+    # Cached address searches, and the place centres no longer cached.
+    r.search_rows = await rowcount(f"""
+        DELETE FROM geocode_cache
+        WHERE key LIKE 'sok|%' AND fetched_at < CAST(:now AS timestamptz) - interval '{SEARCH_AFTER}'
+    """)
+    r.point_rows = await rowcount("DELETE FROM geocode_cache WHERE key LIKE 'kpkt|%'")
     return r
 
 
