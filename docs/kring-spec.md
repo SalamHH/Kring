@@ -691,6 +691,7 @@ Decided 2026-11-14 (M1 step 5):
   - A time window has `from` before `to`. Windows across midnight are not supported in M1.
   - `PATCH` changes only the fields sent. Changing the template doesn't change the categories or the window. `lat` and `lon` are changed together, and the municipality is looked up again.
   - A Kartverket failure during that lookup returns 502 and saves nothing.
+  - (decided 2026-12-09, M2 step 13) The lookup is not cached: the cache key was the place's centre, which outlived the place, also after «Slett alle data».
   - Errors: the 11th place returns 409 `place_limit`, and another device's place returns 404.
 - **`GET /v1/geocode/search?q=`.**
   - Needs a device and is limited to 30 searches a minute per device. `q` is 2–100 characters.
@@ -703,6 +704,7 @@ Decided 2026-11-14 (M1 step 5):
   - A query with a digit lists addresses first; otherwise place names come first.
   - Kartverket's search APIs return no bydel, so `secondary` is the postcode and municipality for an address, and the place type and municipality for a place name.
   - Results are cached for 30 days per query and source. A Kartverket failure returns 502 and caches nothing.
+  - (decided 2026-12-09, M2 step 13) The retention job (§8.8) deletes cached searches 30 days after they were fetched, so what people typed is not kept longer than the privacy policy says.
   - The API calls Kartverket without retries and with a 5 s timeout, since someone is waiting.
 
 Decided 2026-11-14 (M1 step 6):
@@ -763,6 +765,7 @@ Decided 2026-12-02 (M2):
 - No accounts, no email, no analytics SDK that tracks individuals. Aggregate, anonymous usage counts only.
 - Store the minimum: place center, radius, categories, user-chosen label. Advise in the UI: do not use children's names in labels.
 - Device secret stored hashed; HTTPS only; rate limit per device.
+- (decided 2026-12-09, M2 step 13) **Logs** hold no IP addresses, query strings or push texts. The API's access log keeps the method, the path without its query, the HTTP version and the status (`app/api/accesslog.py`), because the query can hold a searched address or a place's centre. The worker logs the event, place and device ids of a push, not its text, which holds the place's label. Render keeps the logs 7 days (Hobby). The registration rate limit keys on the IP address in memory only, for up to an hour.
 - One-tap delete (DELETE /v1/devices/me). Retain events (public data) for 13 months; delete inactive devices after 12 months.
 - Map tiles are fetched straight from the map provider (§8.1), so the provider sees the device's IP address and the map area around each place shown. No identifier or label is sent. The privacy policy MUST say so. (Decided 2026-11-14.) (decided 2026-12-09, M2 D16) The provider is OpenFreeMap (Hyperknot Software Kft., Hungary; servers at Hetzner in Germany and Finland), served through Cloudflare (a US company). OpenFreeMap's access logs keep no IP addresses; its error logs may keep the IP address and the URL for 7 days. Cloudflare sees each request as it passes. The privacy policy (M2 step 13) MUST name both.
 - Privacy policy MUST explain that place locations are processed to send alerts (legal basis: consent). v2: evaluate on-device matching so the server never sees places.
@@ -773,6 +776,7 @@ Decided 2026-12-02 (M2):
   - devices with no activity for 12 months (`last_seen_at`, or `created_at` when it is NULL) are deleted, with their places, notifications, digest sends and feedback;
   - events whose last message is older than 13 months are deleted, with their notifications and feedback;
   - usage counters older than 13 months are deleted.
+  - (decided 2026-12-09, M2 step 13) cached address searches (`sok|…` in `geocode_cache`) are deleted 30 days after they were fetched, and any cached place centres (`kpkt|…`, no longer written) at once.
   - The deleted counts are logged, and the job runs at most once a day, across restarts.
   - (decided 2026-12-03, M2 step 4) It runs in the worker after the digest. It claims the day (Europe/Oslo) in `job_runs` (§8.4) in the same transaction as the deletions, so a failed run is rolled back, claim included, and retried next cycle. «No activity» is `last_seen_at`, which the API updates at most hourly on any authenticated request. A device that gets pushes but never opens the app is inactive. `python -m app.retention` is a dry run: it prints what would be deleted now and rolls back.
 

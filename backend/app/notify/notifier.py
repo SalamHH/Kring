@@ -372,7 +372,8 @@ class Notifier:
             if t.get("status") == "ok" and t.get("id"):
                 await self._set(conn, o.notification_id, "sent", str(t["id"]))
                 res.sent += 1
-                log.info("push: event %s → place %s: %s", o.event_id, o.place_id, o.title)
+                # No push text: it holds the place's label (§8.8).
+                log.info("push: event %s → place %s", o.event_id, o.place_id)
                 continue
             code = error_code(t)
             await self._set(conn, o.notification_id, f"error:{code}")
