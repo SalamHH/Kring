@@ -258,8 +258,15 @@ async def test_event_detail(db: AsyncConnection) -> None:
         assert fp == {"place_id": str(pid), "distance_m": 400, "relation": "match", "category_followed": True,
                       "pushed": False}  # fmt: skip
 
-        # Radius 900: nabolag doesn't count, so it's neither match nor nearby, but the distance is shown.
+        # Radius 900: nabolag still matches (#63); only its push needs radius ≥ 1 000.
         await db.execute(text("UPDATE places SET radius_m = 900 WHERE id = :p"), {"p": pid})
+        fp = (await client.get(f"/v1/events/{eid}", params={"place_id": str(pid)}, headers=me)).json()[
+            "for_place"
+        ]
+        assert fp["relation"] == "match" and fp["distance_m"] == 400
+
+        # Radius 300: outside, so neither match nor nearby, but the distance is shown.
+        await db.execute(text("UPDATE places SET radius_m = 300 WHERE id = :p"), {"p": pid})
         fp = (await client.get(f"/v1/events/{eid}", params={"place_id": str(pid)}, headers=me)).json()[
             "for_place"
         ]

@@ -77,7 +77,7 @@ describe('status row', () => {
     const s = placeStatus({ radius_m: 500 }, pe([ev('n', 3, { relation: 'imprecise_nearby' })], 2), NOW);
     expect(s).toEqual({ kind: 'imprecise', count: 3 });
     expect(impreciseText(3)).toBe(
-      'Ingen gatepresise hendelser denne uken. 3 hendelser er bare oppgitt med bydel eller kommune og vises ikke i et så lite område.',
+      'Ingen hendelser her denne uken. 3 hendelser er bare oppgitt med bydel eller kommune og vises ikke i et så lite område.',
     );
     expect(impreciseText(1)).toContain('1 hendelse er');
     expect(placeStatus({ radius_m: 500 }, pe([]), NOW)).toEqual({ kind: 'calm' });

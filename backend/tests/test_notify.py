@@ -402,7 +402,7 @@ async def test_only_severe_matched_events_in_the_places_categories_push(env: Env
     await env.place(device, radius=900)
     await env.event(severity="normal")
     await env.event(category="Tyveri")  # not followed
-    await env.event(tier="nabolag")  # nabolag needs radius ≥ 1 000
+    await env.event(tier="nabolag")  # matches, but a nabolag push needs radius ≥ 1 000 (#63)
     await env.event(distance=950)  # outside
     await env.event(tier="bydel")  # imprecise nearby is never pushed
     res = await env.run()

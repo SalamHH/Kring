@@ -16,7 +16,7 @@ const strings = {
   'new.type': 'Type sted',
   'new.radius': 'Område rundt stedet',
   'new.smallRadius':
-    'I et så lite område teller bare hendelser der politiet oppgir gate eller adresse. Det er omtrent 1 av 4 hendelser.',
+    'I et så lite område får du bare push når politiet oppgir gate eller adresse. Hendelser oppgitt med et stedsnavn, som «Grønland», vises i listen og i ukesoppsummeringen.',
   'new.preview': 'Forhåndsvisning · siste 30 dager',
   'new.categories': 'Varsle meg om',
   'new.when': 'Når',
@@ -53,9 +53,9 @@ const strings = {
   'home.updatedHour': 'Oppdatert for 1 time siden',
   'home.updatedHours': 'Oppdatert for {n} timer siden',
   'home.imprecise':
-    'Ingen gatepresise hendelser denne uken. {n} hendelser er bare oppgitt med bydel eller kommune og vises ikke i et så lite område.',
+    'Ingen hendelser her denne uken. {n} hendelser er bare oppgitt med bydel eller kommune og vises ikke i et så lite område.',
   'home.impreciseOne':
-    'Ingen gatepresise hendelser denne uken. 1 hendelse er bare oppgitt med bydel eller kommune og vises ikke i et så lite område.',
+    'Ingen hendelser her denne uken. 1 hendelse er bare oppgitt med bydel eller kommune og vises ikke i et så lite område.',
   'home.district': 'Fra politidistriktet',
   'home.editHint': 'Åpner innstillingene for stedet',
   'home.openHint': 'Åpner hendelsen',

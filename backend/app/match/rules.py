@@ -2,19 +2,22 @@
 
 For a circle (a place, or the preview's centre and radius) and a set of app categories, an event
 is one of:
-- **match**: in the categories, not a planned control, a point within the radius, and tier gate,
-  or tier nabolag when the radius is at least 1 000 m;
+- **match**: in the categories, not a planned control, a point within the radius, and tier gate
+  or nabolag, at any radius (decided 2026-12-15, #63);
 - **imprecise nearby**: in the categories, not a control, tier bydel with a point, and its
   uncertainty circle overlaps the circle (distance ≤ radius + u). Never pushed (D1);
-- otherwise nothing. That includes tier nabolag inside a radius under 1 000 m, and
-  municipality-only events (no point), which are only counted (`municipality_only_count`).
+- otherwise nothing. That includes municipality-only events (no point), which are only counted
+  (`municipality_only_count`).
+
+A match is pushed only if it is gate, or nabolag with a radius of at least 1 000 m
+(`PUSH_NABOLAG_MIN_RADIUS_M`): `places_for_event` returns those places only.
 
 Only events with `scope = 'kommune'` are considered: district-wide notices (step 2) have no point,
 and are filtered by scope explicitly rather than by relying on a NULL geom.
 
 `events_near` finds candidates with ST_DWithin on events.geom, so the GiST index is used, widening
 the radius by the largest stored uncertainty for imprecise nearby. `places_for_event` is the §8.5
-query in the other direction, for the notifier (step 7).
+query in the other direction, for the notifier (step 7): the matched places a push may go to.
 """
 
 from __future__ import annotations
@@ -32,6 +35,10 @@ MATCH = "match"
 IMPRECISE_NEARBY = "imprecise_nearby"
 
 LISTED_POLICE = [p for ps in POLICE_CATEGORIES.values() for p in ps]
+
+# §6.2 (decided 2026-12-15, #63): a nabolag event matches at any radius, but is pushed only to
+# places with at least this radius. Smaller places get it in their list and digest.
+PUSH_NABOLAG_MIN_RADIUS_M = 1000
 
 
 def category_params(app_categories: list[str]) -> dict[str, Any]:
@@ -56,8 +63,7 @@ DISTANCE_SQL = f"ST_Distance(e.geom, {CIRCLE_SQL})"
 # from ST_Distance by under a micrometre), and §6.2 says «≤ radius» (decided 2026-11-14).
 RELATION_SQL = f"""
     CASE
-      WHEN {DISTANCE_SQL} <= :radius
-           AND (e.precision_tier = 'gate' OR (e.precision_tier = 'nabolag' AND :radius >= 1000))
+      WHEN {DISTANCE_SQL} <= :radius AND e.precision_tier IN ('gate', 'nabolag')
         THEN '{MATCH}'
       WHEN e.precision_tier = 'bydel' AND {DISTANCE_SQL} <= :radius + e.uncertainty_m
         THEN '{IMPRECISE_NEARBY}'
@@ -94,7 +100,8 @@ MAX_PLACE_RADIUS_M = 2000  # places.radius_m CHECK
 
 # §8.5, with two changes (decided 2026-11-14): the place's own radius varies per row, so the
 # index condition uses the largest radius allowed and the radius is checked after; and the
-# distance is compared with ST_Distance, as in RELATION_SQL.
+# distance is compared with ST_Distance, as in RELATION_SQL. The tier condition is the push rule,
+# stricter than a match for nabolag (decided 2026-12-15, #63).
 PLACES_FOR_EVENT_SQL = f"""
     SELECT p.id, p.device_id, p.label, p.radius_m, p.time_window, p.push, p.created_at,
            ST_Distance(p.center, e.geom) AS distance_m
@@ -103,7 +110,8 @@ PLACES_FOR_EVENT_SQL = f"""
     WHERE e.id = :id
       AND :app_category = ANY (p.categories)
       AND ST_Distance(p.center, e.geom) <= p.radius_m
-      AND (e.precision_tier = 'gate' OR (e.precision_tier = 'nabolag' AND p.radius_m >= 1000))
+      AND (e.precision_tier = 'gate'
+           OR (e.precision_tier = 'nabolag' AND p.radius_m >= {PUSH_NABOLAG_MIN_RADIUS_M}))
     ORDER BY p.created_at, p.id
 """
 
@@ -172,7 +180,8 @@ async def municipality_only_count(
 
 
 async def places_for_event(conn: AsyncConnection, event_id: str) -> list[Any]:
-    """The §8.5 match query: the places an event matches (not imprecise nearby). For the notifier
+    """The §8.5 query: the places an event matches that a push may go to (gate, or nabolag with a
+    radius of at least PUSH_NABOLAG_MIN_RADIUS_M; never imprecise nearby). For the notifier
     (step 7). Uses the GiST index on places.center."""
     ev = (
         await conn.execute(

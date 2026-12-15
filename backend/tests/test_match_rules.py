@@ -132,7 +132,7 @@ CASES: list[tuple[str, dict[str, Any], int, str | None]] = [
     ("gate inside a small radius", {"distance": 250, "tier": "gate"}, 300, MATCH),
     ("gate outside", {"distance": 1200, "tier": "gate"}, 1000, None),
     ("nabolag inside, radius 1000", {"distance": 500, "tier": "nabolag", "u": 900}, 1000, MATCH),
-    ("nabolag inside, radius 900", {"distance": 500, "tier": "nabolag", "u": 900}, 900, None),
+    ("nabolag inside, radius 900", {"distance": 500, "tier": "nabolag", "u": 900}, 900, MATCH),
     ("nabolag outside", {"distance": 1500, "tier": "nabolag", "u": 900}, 1000, None),
     ("bydel inside is only nearby", {"distance": 200, "tier": "bydel", "u": 2500}, 1000, IMPRECISE_NEARBY),
     ("bydel ring overlaps", {"distance": 3000, "tier": "bydel", "u": 2500}, 1000, IMPRECISE_NEARBY),
@@ -163,16 +163,26 @@ async def test_rules_table(
         )
         == expected
     )
-    # §8.5 (event → places) agrees on matches, and never returns imprecise nearby.
-    assert (pid in await matched_places(db, eid)) == (expected == MATCH)
+    # §8.5 (event → places) returns the matches a push may go to: not nabolag under 1 000 m, and
+    # never imprecise nearby.
+    pushable = expected == MATCH and not (event.get("tier") == "nabolag" and radius < 1000)
+    assert (pid in await matched_places(db, eid)) == pushable
 
 
-async def test_radius_999_vs_1000_for_nabolag(db: AsyncConnection) -> None:
+async def test_nabolag_matches_at_any_radius_but_pushes_from_1000(db: AsyncConnection) -> None:
+    # Decided 2026-12-15: «Grønland» in the log counts for an 800 m place around Grønland, but it
+    # is pushed only to places of at least 1 000 m.
     eid = await add_event(db, distance=600, tier="nabolag", u=1000)
-    assert await relation(db, eid, 999) is None
+    assert await relation(db, eid, 700) == MATCH
+    assert await relation(db, eid, 999) == MATCH
     assert await relation(db, eid, 1000) == MATCH
+    small = await add_place(db, 999, ["Brann"])
+    big = await add_place(db, 1000, ["Brann"])
+    assert await matched_places(db, eid) == {big}
+    assert small
     gate = await add_event(db, distance=600, tier="gate")
-    assert await relation(db, gate, 999) == MATCH  # gate counts at any radius
+    assert await relation(db, gate, 999) == MATCH  # gate counts and pushes at any radius
+    assert await matched_places(db, gate) == {small, big}
 
 
 @pytest.mark.parametrize("tier", ["gate", "nabolag"])
@@ -197,7 +207,7 @@ async def test_tier_boundaries_follow_the_stored_tier(db: AsyncConnection) -> No
     at_501 = await add_event(db, distance=400, tier="nabolag", u=501)
     at_1501 = await add_event(db, distance=400, tier="bydel", u=1501)
     assert await relation(db, at_500, 900) == MATCH
-    assert await relation(db, at_501, 900) is None
+    assert await relation(db, at_501, 900) == MATCH
     assert await relation(db, at_501, 1000) == MATCH
     assert await relation(db, at_1501, 2000) == IMPRECISE_NEARBY
 
@@ -247,7 +257,7 @@ async def test_hidden_traffic(db: AsyncConnection) -> None:
 async def test_places_for_event_respects_each_places_categories_and_radius(db: AsyncConnection) -> None:
     eid = await add_event(db, distance=800, tier="nabolag", u=900, category="Voldshendelse")
     big = await add_place(db, 1000, ["Vold"])
-    small = await add_place(db, 900, ["Vold"])  # nabolag needs radius ≥ 1 000
+    small = await add_place(db, 900, ["Vold"])  # a nabolag push needs radius ≥ 1 000
     other = await add_place(db, 2000, ["Brann"])
     assert await matched_places(db, eid) == {big}
     assert small and other

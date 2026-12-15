@@ -317,13 +317,15 @@ Platforms: iOS and Android via Expo (decided 2026-11-15: iOS only for the M1 int
 
 1. Incident category is in the place's categories and the incident is not a planned control.
 2. distance(place.center, incident.point) ≤ place.radius.
-3. Tier is **gate** when radius < 1 000 m; tier is **gate** or **nabolag** when radius ≥ 1 000 m.
+3. Tier is **gate** or **nabolag**, at any radius.
+
+- (decided 2026-12-15, #63) A **nabolag** incident matches at every radius; before, it needed a radius of at least 1 000 m. Incidents the police log by a place name («Grønland», u = 1 000 m) are more than half of those in Oslo, and they vanished from smaller places altogether. The 1 000 m rule now applies to the push only (below).
 
 **Imprecise nearby** (digest only, never push): tier **bydel** and the uncertainty circle overlaps the place circle, i.e. distance ≤ radius + u.
 
 - (decided 2026-11-13) Town-level placements (tier **bydel** with a point, such as a town at ±2 500 m) follow these rules unchanged. They never match and never push. In the app they appear in a place's incident list only as imprecise nearby. Municipality-only events (no point) are not listed for any place. They only add to the count on the place card that says some incidents give only a district or larger area (the *Jobben* card in §7.6), counted over the place's municipality.
 
-**Push** when the incident matches AND is **severe** AND the first police message is ≤ 30 min old at detection AND the first message time is inside the place's time window AND the place has fewer than 3 pushes today. Otherwise it goes to the digest. Updates to a thread never re-push.
+**Push** when the incident matches AND its tier is **gate**, or **nabolag** with a place radius ≥ 1 000 m (decided 2026-12-15, #63) AND it is **severe** AND the first police message is ≤ 30 min old at detection AND the first message time is inside the place's time window AND the place has fewer than 3 pushes today. Otherwise it goes to the digest. Updates to a thread never re-push.
 
 - (decided 2026-11-13) «At detection» means when the worker first stored the event (`events.ingested_at`, added in M1). «Today» for the 3-push limit is the calendar day in the device's tz, as for the time window.
 - (decided 2026-12-02, #19) **One push per device.** When several places on the same device qualify for a push for the same incident, the device gets one push, for the qualifying place nearest the incident (on a tie, the oldest place). The other places still count the incident as matched. A place at its daily limit, or outside its time window, doesn't block the push: it goes to the next nearest place that qualifies.
@@ -375,7 +377,7 @@ The chosen direction is **A: soft cards**, with deep teal as the accent. The int
 
 - (decided 2026-11-13) Politiloggen threads have no title field. The incident title on Hjem and Hendelse is built from our own fields: category + place, such as «Brann · Hølandsgata». The place is the matched street or place name, otherwise the area field, otherwise the municipality; for a district-wide notice (§8.3) it is the district. Police text is never shortened into a title. The police text is shown in full under «Oppdateringer fra politiet».
 - (decided 2026-11-15, M1 step 10) **Hjem as built:**
-  - The status row is the newest matched incident of the last 7 days. Without one, a place under 1 km shows the small-radius note, counting the bydel-tier incidents nearby plus the municipality-only ones (D1): «Ingen gatepresise hendelser denne uken. N hendelser er bare oppgitt med bydel eller kommune og vises ikke i et så lite område.» Otherwise «Rolig siste 7 dager». From 1 km up, the bydel-only incidents are left to the digest, so the card can be calm.
+  - The status row is the newest matched incident of the last 7 days. Without one, a place under 1 km shows the small-radius note, counting the bydel-tier incidents nearby plus the municipality-only ones (D1): «Ingen hendelser her denne uken. N hendelser er bare oppgitt med bydel eller kommune og vises ikke i et så lite område.» Otherwise «Rolig siste 7 dager». From 1 km up, the bydel-only incidents are left to the digest, so the card can be calm.
   - «N ny» counts the matched incidents of the last 7 days that haven't been opened on this device. The opened ids stay on the device (a file, kept 30 days) and are never sent.
   - The card's top opens the place's edit screen; the incident row opens Hendelse. District notices from the last 24 h are listed once each, below the cards.
 - (decided 2026-12-02, M2 D1, D2, #44) **Hjem's place cards reach a 30-day list:**
@@ -646,6 +648,8 @@ WHERE :e_category = ANY (p.categories)
   AND NOT :e_is_control
   AND ST_DWithin(p.center, :e_geom, p.radius_m)
   AND (:e_tier = 'gate' OR (:e_tier = 'nabolag' AND p.radius_m >= 1000));
+-- (decided 2026-12-15, #63) This is the push query: a nabolag incident matches every place
+-- within its radius, but is pushed only to places of at least 1 000 m.
 ```
 
 (decided 2026-11-14, M1 step 6) As built in `app/match/rules.py`:
@@ -1003,7 +1007,7 @@ Where this section and `presisjonstest.py` disagree (for example the type and un
 | `new.search` | Søk etter adresse, skole eller sted |
 | `new.type` | Type sted |
 | `new.radius` | Område rundt stedet |
-| `new.smallRadius` | I et så lite område teller bare hendelser der politiet oppgir gate eller adresse. Det er omtrent 1 av 4 hendelser. |
+| `new.smallRadius` | I et så lite område får du bare push når politiet oppgir gate eller adresse. Hendelser oppgitt med et stedsnavn, som «Grønland», vises i listen og i ukesoppsummeringen. |
 | `new.preview` | Forhåndsvisning · siste 30 dager |
 | `new.categories` | Varsle meg om |
 | `new.when / new.push` | Når / Push-varsel · Bare alvorlige |
