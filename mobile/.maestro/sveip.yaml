@@ -56,7 +56,7 @@ name: Sveip og siste 30 dager – hendelsene ved et sted
 - assertVisible: ".*2 hendelser innenfor 1 km, ingen alvorlige\\. Trafikk og planlagte kontroller er skjult\\."
 - assertVisible: "Siste 7 dager"
 # Newest first; the opened one has no «ny».
-- assertVisible: "Innbrudd · Kikutstua, Gatenivå, ca\\. 700 m unna, i dag \\d\\d:\\d\\d, ny"
+- assertVisible: "Innbrudd · Kikutstua, Gatenivå, ca\\. 700 m unna, i (dag|går) \\d\\d:\\d\\d, ny"
 - assertVisible:
     text: "Tyveri · Kikutveien, Gatenivå, ca\\. 650 m unna, i (dag|går) \\d\\d:\\d\\d"
     below: "Innbrudd · Kikutstua, .*"

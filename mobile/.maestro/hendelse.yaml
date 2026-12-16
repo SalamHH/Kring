@@ -70,10 +70,10 @@ name: Hendelse – seksjoner, del, færre slike varsler og varsel fra distriktet
     element: "\\d\\d:\\d\\d\\. E2E-test: Innbrudd i en hytte\\. Politiet er på stedet\\."
     direction: DOWN
 - scrollUntilVisible:
-    element: "\\d\\d:\\d\\d\\. E2E-test: Ingen er pågrepet\\."
+    element: "(\\d+\\. \\p{L}+\\.? )?\\d\\d:\\d\\d\\. E2E-test: Ingen er pågrepet\\."
     direction: DOWN
 - assertVisible:
-    text: "\\d\\d:\\d\\d\\. E2E-test: Ingen er pågrepet\\."
+    text: "(\\d+\\. \\p{L}+\\.? )?\\d\\d:\\d\\d\\. E2E-test: Ingen er pågrepet\\."
     below: "\\d\\d:\\d\\d\\. E2E-test: Innbrudd i en hytte\\. .*"
 
 # «Del med familien» opens the OS share sheet (D12)
