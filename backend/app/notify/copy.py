@@ -1,6 +1,7 @@
 """Push copy (spec §7.4; D6). Built only from our own fields: no police text.
 
-- Title: what + distance + place: «Brann ca. 150 m fra Hjemme».
+- Title: what + distance + place: «Brann ca. 150 m fra Hjemme». An incident a later update made
+  severe (D18) gets «Oppdatering: » before it: «Oppdatering: Vold ca. 300 m fra Hjemme».
 - Body: where + status + precision: «Hølandsgata, Kampen. Brann, pågår. Presisjon: gate.»
 - District Savnet (D2): «Savnet i Oslo politidistrikt» / «Politiet ber om tips. Trykk for å lese
   meldingen.»
@@ -21,8 +22,12 @@ def distance_text(distance_m: float) -> str:
     return f"{km:.1f}".replace(".", ",") + " km"
 
 
-def push_title(*, category: str, distance_m: float, place_label_text: str) -> str:
-    return f"{category_label(category)} ca. {distance_text(distance_m)} fra {place_label_text}"
+UPDATE_PREFIX = "Oppdatering: "
+
+
+def push_title(*, category: str, distance_m: float, place_label_text: str, update: bool = False) -> str:
+    title = f"{category_label(category)} ca. {distance_text(distance_m)} fra {place_label_text}"
+    return UPDATE_PREFIX + title if update else title
 
 
 def push_body(

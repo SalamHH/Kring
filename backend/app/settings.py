@@ -71,6 +71,7 @@ class Settings(BaseSettings):
     expo_push_url: str = "https://exp.host/--/api/v2/push/send"
     expo_receipts_url: str = "https://exp.host/--/api/v2/push/getReceipts"
     push_max_age_min: int = 30  # first message at most this old at detection
+    push_upgrade_max_age_min: int = 180  # the same, for an event a later update made severe (D18)
     push_daily_limit: int = 3  # pushes per place per calendar day in the device's tz
     # An event the notifier first sees this long after it was stored (the worker was down between
     # ingest and notify) is marked handled without a push.

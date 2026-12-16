@@ -13,6 +13,7 @@ from sqlalchemy import text
 
 from app.geocode.text import norm
 from app.ingest.ingestor import allowed_districts, district_kommuner
+from app.ingest.politiloggen import parse_time
 from app.regeocode import Filters, select_ids
 from tests.politiloggen_fixtures import district_notices, register, scoped_raw_threads
 from tests.test_ingestor import Env, add_message, env  # noqa: F401  (env is a fixture)
@@ -97,6 +98,32 @@ async def test_notice_update_stores_new_message(with_notices: Env) -> None:
         "SELECT text FROM event_messages WHERE event_id = :id ORDER BY seq DESC LIMIT 1", id=tid
     ) == "Personen er funnet i god behold."  # fmt: skip
     assert await e.scalar("SELECT geocode_method IS NULL AND geom IS NULL FROM events WHERE id = :id", id=tid)
+
+
+async def test_a_notice_that_becomes_severe_is_not_an_upgrade(with_notices: Env) -> None:
+    # M2 D18 (#60) is for incidents at a place; district notices push as before (D2).
+    e = with_notices
+    await e.cycle()
+    await e.conn.execute(text("UPDATE events SET notified_at = now()"))
+    tid = await e.scalar(
+        "SELECT id FROM events WHERE scope = 'distrikt' AND severity = 'normal' AND category <> 'Trafikk' "
+        "ORDER BY id LIMIT 1"
+    )
+    assert tid
+    t = e.thread(tid)
+    last = parse_time(t["lastMessageOn"])
+    assert last is not None
+    # A new message now, so this cycle reads the (older) notice again.
+    add_message(
+        t, "Det er meldt om en person med kniv.", minutes=int((e.now[0] - last).total_seconds() // 60)
+    )
+    e.now[0] += timedelta(minutes=10)
+    await e.cycle()
+    assert await e.scalar(
+        "SELECT severity = 'severe' AND upgraded_at IS NULL AND notified_at IS NOT NULL "
+        "FROM events WHERE id = :id",
+        id=tid,
+    )
 
 
 async def test_regeocode_skips_notices(with_notices: Env) -> None:

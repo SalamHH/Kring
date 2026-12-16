@@ -244,6 +244,62 @@ async def test_update_reclassifies_severity(env: Env) -> None:
     assert await env.scalar("SELECT severity FROM events WHERE id = :id", id=tid) == "severe"
 
 
+async def handled_normal_event(env: Env) -> str:
+    await env.cycle()
+    await env.conn.execute(text("UPDATE events SET notified_at = now()"))  # the notifier ran
+    tid = await env.scalar(
+        "SELECT id FROM events WHERE severity = 'normal' AND category NOT IN ('Trafikk') ORDER BY id LIMIT 1"
+    )
+    assert tid
+    return tid
+
+
+async def test_update_to_severe_marks_a_handled_event_as_upgraded(env: Env) -> None:
+    # M2 D18 (#60): the notifier sees the event again, as an upgrade.
+    tid = await handled_normal_event(env)
+    add_message(env.thread(tid), "Det er meldt om en person med kniv.")
+    await env.cycle()
+    row = (
+        await env.conn.execute(
+            text("SELECT severity, upgraded_at, notified_at FROM events WHERE id = :id"), {"id": tid}
+        )
+    ).one()
+    assert row.severity == "severe" and row.upgraded_at is not None and row.notified_at is None
+    # Another update while it stays severe is not an upgrade.
+    await env.conn.execute(text("UPDATE events SET notified_at = now() WHERE id = :id"), {"id": tid})
+    add_message(env.thread(tid), "Personen er pågrepet.")
+    await env.cycle()
+    after = (
+        await env.conn.execute(
+            text("SELECT upgraded_at, notified_at FROM events WHERE id = :id"), {"id": tid}
+        )
+    ).one()
+    assert after.upgraded_at == row.upgraded_at and after.notified_at is not None
+
+
+async def test_other_updates_are_not_upgrades(env: Env) -> None:
+    tid = await handled_normal_event(env)
+    add_message(env.thread(tid), "Politiet er på stedet.")
+    await env.cycle()
+    assert await env.scalar(
+        "SELECT upgraded_at IS NULL AND notified_at IS NOT NULL FROM events WHERE id = :id", id=tid
+    )
+
+
+async def test_update_to_severe_before_the_notifier_ran_is_not_an_upgrade(env: Env) -> None:
+    await env.cycle()
+    tid = await env.scalar(
+        "SELECT id FROM events WHERE severity = 'normal' AND category NOT IN ('Trafikk') ORDER BY id LIMIT 1"
+    )
+    await env.conn.execute(text("UPDATE events SET notified_at = NULL WHERE id = :id"), {"id": tid})
+    add_message(env.thread(tid), "Det er meldt om en person med kniv.")
+    await env.cycle()
+    # Still unhandled: the notifier sees it as a new severe event, not as an update.
+    assert await env.scalar(
+        "SELECT upgraded_at IS NULL AND severity = 'severe' FROM events WHERE id = :id", id=tid
+    )
+
+
 # --- removed messages ----------------------------------------------------------------------------
 
 

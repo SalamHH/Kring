@@ -336,6 +336,12 @@ class Ingestor:
             if set_geo
             else ""
         )
+        # D18 (#60): an update that makes a handled event severe makes it a push candidate again.
+        # The SET expressions see the stored row as `events`. District notices are left alone.
+        upgrade = (
+            "events.severity <> 'severe' AND EXCLUDED.severity = 'severe' "
+            "AND events.notified_at IS NOT NULL AND EXCLUDED.scope = 'kommune'"
+        )
         await conn.execute(
             text(
                 f"""
@@ -354,7 +360,9 @@ class Ingestor:
                   category = EXCLUDED.category, is_control = EXCLUDED.is_control,
                   severity = EXCLUDED.severity, first_message_at = EXCLUDED.first_message_at,
                   last_message_at = EXCLUDED.last_message_at, is_active = EXCLUDED.is_active,
-                  raw = EXCLUDED.raw, scope = EXCLUDED.scope, updated_at = now(){geo_update}
+                  raw = EXCLUDED.raw, scope = EXCLUDED.scope, updated_at = now(){geo_update},
+                  upgraded_at = CASE WHEN {upgrade} THEN clock_timestamp() ELSE events.upgraded_at END,
+                  notified_at = CASE WHEN {upgrade} THEN NULL ELSE events.notified_at END
                 """
             ),
             params,

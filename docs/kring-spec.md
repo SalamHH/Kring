@@ -327,6 +327,8 @@ Platforms: iOS and Android via Expo (decided 2026-11-15: iOS only for the M1 int
 
 **Push** when the incident matches AND its tier is **gate**, or **nabolag** with a place radius ≥ 1 000 m (decided 2026-12-15, #63) AND it is **severe** AND the first police message is ≤ 30 min old at detection AND the first message time is inside the place's time window AND the place has fewer than 3 pushes today. Otherwise it goes to the digest. Updates to a thread never re-push.
 
+- (decided 2026-12-16, M2 D18, #60) One exception: when a thread update makes an incident **severe** that wasn't when the notifier handled it, it is a push candidate again. «Detection» is then the time of that update, and the first police message may be up to 3 hours old in place of 30 min; the other rules apply unchanged. The title starts «Oppdatering: », as in «Oppdatering: Vold ca. 300 m fra Hjemme». A place, and a device, gets at most one push per incident, so later ups and downs never push again. District notices are not affected.
+
 - (decided 2026-11-13) «At detection» means when the worker first stored the event (`events.ingested_at`, added in M1). «Today» for the 3-push limit is the calendar day in the device's tz, as for the time window.
 - (decided 2026-12-02, #19) **One push per device.** When several places on the same device qualify for a push for the same incident, the device gets one push, for the qualifying place nearest the incident (on a tie, the oldest place). The other places still count the incident as matched. A place at its daily limit, or outside its time window, doesn't block the push: it goes to the next nearest place that qualifies.
 
@@ -487,7 +489,7 @@ Accept: application/json
   - (decided 2026-11-12) The Swagger spec (`/swagger/v1/swagger.json`) lists `None, Custom, LastHour, LastDay, LastWeek, LastMonth, LastQuarter, LastYear`. `LastHour` and `LastDay` filter on the thread's last message time. `Custom` needs both `DateTimeFrom` and `DateTimeTo`. `Take` may be up to 1000. The poller uses `LastDay`: about 130 threads nationwide, one page. While the last successful poll is more than 23 h old, it uses `LastQuarter` instead, so an outage is caught up.
 - Sort order is not globally reliable. Each cycle MUST read at least 3 pages (300 threads) and paginate by `skip += len(page)`. After the first 3 pages, continue only while a page still contains threads whose last message is newer than the last successful poll minus a safety margin of 15 minutes; always stop at `hasMoreResults=false` or an empty page (decided 2026-11-12).
 - Message identity (decided 2026-11-12): a message id is `<threadId>-<n>`, and `n` is stored as `event_messages.seq`. Gaps in `n` are normal (removed messages). Messages are upserted by `(event_id, seq)`, so an «Edited» message (type `Edited`) replaces its text. Messages of type `Draft` or `Removed`, and messages whose id does not match the pattern, are skipped (the latter with a WARN).
-- Upsert by thread id. New thread → geocode → classify → match → notify. Updated thread → store new messages; re-geocode if the area changed, there is no point yet, or the tier is still **bydel** or **nabolag** (so a later message with an address can improve the placement); never re-push (decided 2026-11-12).
+- Upsert by thread id. New thread → geocode → classify → match → notify. Updated thread → store new messages; re-geocode if the area changed, there is no point yet, or the tier is still **bydel** or **nabolag** (so a later message with an address can improve the placement); never re-push (decided 2026-11-12), unless the update makes the incident severe (decided 2026-12-16, §6.2, D18).
   - (decided 2026-11-12) A thread counts as updated when any stored field or message differs. On update, `is_control` and `severity` are recomputed from the full thread text, and stored messages that are no longer in the thread (or are now of type Removed) are deleted, unless a message in the thread failed to parse that cycle.
   - (decided 2026-11-12) If a Kartverket lookup fails while placing an event, the event is stored without a point and with `geocode_method` NULL. Every cycle re-geocodes NULL-method events in the fetched window, whether or not they changed.
 - An event's first message time (`first_message_at`) is the earliest message timestamp in the thread; fall back to the thread-level created field only if messages have no timestamps (decided 2026-11-12).
@@ -540,6 +542,9 @@ CREATE INDEX events_distrikt_idx ON events (district, first_message_at DESC) WHE
 ALTER TABLE events ADD COLUMN ingested_at TIMESTAMPTZ DEFAULT clock_timestamp();
 ALTER TABLE events ADD COLUMN notified_at TIMESTAMPTZ;
 CREATE INDEX events_notify_pending_idx ON events (ingested_at) WHERE notified_at IS NULL;
+-- (decided 2026-12-16, M2 D18, #60; migration 0011) upgraded_at: when a thread update last made a
+-- handled event severe; the ingestor sets it and clears notified_at (§6.2). NULL = never upgraded.
+ALTER TABLE events ADD COLUMN upgraded_at TIMESTAMPTZ;
 
 CREATE TABLE event_messages (
   event_id   TEXT REFERENCES events(id) ON DELETE CASCADE,
@@ -739,7 +744,7 @@ Decided 2026-12-02 (M2):
 ## 8.7 Notifications
 
 - Insert into `notifications` BEFORE sending; the unique constraint prevents duplicates across worker restarts.
-- (decided 2026-11-13) Matching and push run in the worker, after each cycle's ingest transaction commits, for the events first stored in that cycle. Events that are placed or improved later (by a thread update, or by re-geocoding, §9.6) are never pushed.
+- (decided 2026-11-13) Matching and push run in the worker, after each cycle's ingest transaction commits, for the events first stored in that cycle. Events that are placed or improved later (by a thread update, or by re-geocoding, §9.6) are never pushed. (decided 2026-12-16, D18, #60) The exception is an update that makes a handled event severe: the ingestor sets `events.upgraded_at` and clears `notified_at`, and the notifier applies the upgrade rule in §6.2.
 - Send via Expo Push in batches of ≤ 100; poll receipts after 15 min; null the token on DeviceNotRegistered.
 - Payload data: {event_id, place_id}. Deep link opens the incident detail.
   - (decided 2026-11-16, M1 step 11) Tapping a push opens Hendelse for that event and place, from a cold start and from the background. Each notification opens once; a payload without a valid `event_id` is ignored (`mobile/lib/pushLinks.ts`).
