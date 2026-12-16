@@ -1,8 +1,9 @@
 # M2 step 10 (#20, D3): the digest card on Hjem and the week screen, with the week incidents at
 # Sognsvann from fixtures/up.sql (run through `npm run test:e2e`). Creates «E2E uke» there, checks
-# the card's counts, opens the week screen, and from it the place's 30-day list. The counts are
-# exact because the local database has no other incidents in that week; a local poller running
-# would add real ones. Only touches places named «E2E …».
+# the card, opens the week screen, and from it the place's 30-day list. The totals on the card and
+# the week screen sum every place on the device, and real incidents near the user's own places
+# (with a local poller running) add to them, so they are checked loosely; the «E2E uke» row's
+# counts are exact. Only touches places named «E2E …».
 appId: no.kring.app
 name: Ukesammendrag – kortet på Hjem, uken og stedets liste
 ---
@@ -15,13 +16,14 @@ name: Ukesammendrag – kortet på Hjem, uken og stedets liste
       SMALL: "no"
       PLACE: "Sognsvann"
 
-# The card, below the places: Brann (severe) and Tyveri matched; Trafikk hidden from Annet.
+# The card, below the places: Brann (severe) and Tyveri matched; Trafikk hidden from Annet. The
+# total includes the device's other places, so the numbers are not pinned here.
 - scrollUntilVisible:
     element:
       id: "digest-card"
     direction: DOWN
     centerElement: true
-- assertVisible: "Ukesammendrag · uke \\d+\\. 2 hendelser rundt stedene dine, 1 alvorlig\\. Trafikk og planlagte kontroller er skjult\\."
+- assertVisible: "Ukesammendrag · uke \\d+\\. \\d+ hendelser rundt stedene dine, \\d+ alvorlige?\\. Trafikk og planlagte kontroller er skjult\\."
 - tapOn: "Se hele uken"
 
 # The week screen
@@ -31,7 +33,7 @@ name: Ukesammendrag – kortet på Hjem, uken og stedets liste
     timeout: 10000
 - assertVisible: "Uke \\d+"
 - assertVisible: "\\d+\\. \\p{L}+\\.?–\\d+\\. \\p{L}+\\.?, fra søndag kl\\. 18 til søndag kl\\. 18"
-- assertVisible: "2 hendelser rundt stedene dine, 1 alvorlig\\. 1 til er bare oppgitt med bydel\\. Trafikk og planlagte kontroller er skjult\\."
+- assertVisible: "\\d+ hendelser rundt stedene dine, \\d+ alvorlige?\\.( \\d+ til er bare oppgitt med bydel\\.)? Trafikk og planlagte kontroller er skjult\\."
 - scrollUntilVisible:
     element: "E2E uke, 2 hendelser · 1 alvorlig · 1 bare med bydel"
     direction: DOWN
