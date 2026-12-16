@@ -19,7 +19,8 @@ jest.mock('react-native-safe-area-context', () => {
   return { SafeAreaView: View };
 });
 const mockBack = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ back: mockBack }) }));
+const mockDismissTo = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ back: mockBack, dismissTo: mockDismissTo }) }));
 const mockAskForPush = jest.fn();
 jest.mock('@/lib/bootstrap', () => ({ askForPush: () => mockAskForPush() }));
 const mockApi = {
@@ -261,7 +262,7 @@ describe('Endre sted', () => {
     expect(mockBack).toHaveBeenCalled();
   });
 
-  it('deletes after confirmation', async () => {
+  it('deletes after confirmation, and returns to Hjem (D17)', async () => {
     const alert = jest.spyOn(Alert, 'alert');
     await show(<PlaceEditor place={SAVED} />);
     await fireEvent.press(screen.getByTestId('delete'));
@@ -274,7 +275,9 @@ describe('Endre sted', () => {
     });
     await settle();
     expect(mockApi.deletePlace).toHaveBeenCalledWith('p1');
-    expect(mockBack).toHaveBeenCalled();
+    // Not back: when opened from the place's list, that list is gone with the place.
+    expect(mockDismissTo).toHaveBeenCalledWith('/');
+    expect(mockBack).not.toHaveBeenCalled();
   });
 
   it('points out the category from «Færre slike varsler» (D12)', async () => {

@@ -308,23 +308,22 @@ export interface PlaceCardProps {
   failed: boolean;
   now: Date;
   isOpened: (id: string) => boolean;
-  onEdit: () => void;
   onOpenIncident: (e: EventSummary) => void;
-  /** Opens the 30-day list. */
+  /** Opens the 30-day list: from the card's head, «Se alle hendelser» and «Se siste 30 dager» (D17). */
   onOpenList: () => void;
 }
 
-export function PlaceCard({ place, status, newCount, failed, now, isOpened, onEdit, onOpenIncident, onOpenList }: PlaceCardProps) {
+export function PlaceCard({ place, status, newCount, failed, now, isOpened, onOpenIncident, onOpenList }: PlaceCardProps) {
   const large = useLargeText();
   const meta = placeMeta(place);
   const badge = newCount > 0 ? t('place.new', { n: newCount }) : null;
   return (
     <View style={styles.card} testID={`place-${place.id}`}>
       <Pressable
-        onPress={onEdit}
+        onPress={onOpenList}
         accessibilityRole="button"
         accessibilityLabel={[place.label, meta, badge].filter(Boolean).join(', ')}
-        accessibilityHint={t('home.editHint')}
+        accessibilityHint={t('home.listHint')}
         style={({ pressed }) => [styles.cardHead, large && styles.cardHeadLarge, pressed && styles.pressed]}
         testID={`place-head-${place.id}`}
       >

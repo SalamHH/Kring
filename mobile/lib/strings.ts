@@ -57,7 +57,7 @@ const strings = {
   'home.impreciseOne':
     'Ingen hendelser her denne uken. 1 hendelse er bare oppgitt med bydel eller kommune og vises ikke i et så lite område.',
   'home.district': 'Fra politidistriktet',
-  'home.editHint': 'Åpner innstillingene for stedet',
+  'home.listHint': 'Åpner hendelsene ved stedet de siste 30 dagene',
   'home.openHint': 'Åpner hendelsen',
 
   'event.back': 'Dine steder',
