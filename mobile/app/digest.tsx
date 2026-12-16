@@ -80,7 +80,13 @@ export default function WeekScreen() {
       {load.status === 'ok' ? (
         <Week
           digest={load.digest}
-          onOpenPlace={(id) => router.push({ pathname: '/place/[id]/events', params: { id } })}
+          onOpenPlace={(id) =>
+            router.push({
+              pathname: '/place/[id]/events',
+              // The list's back goes here, so it says «Uke 46», not «Dine steder» (#61).
+              params: { id, back: t('week.title', { n: weekNumber(load.digest.week) }) },
+            })
+          }
         />
       ) : null}
     </SafeAreaView>

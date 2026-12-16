@@ -132,10 +132,10 @@ describe('the week screen', () => {
     expect(screen.getByTestId('week-place-p1').props.accessibilityLabel).toBe('Hjemme, 3 hendelser · 1 alvorlig');
   });
 
-  it("opens a place's 30-day list", async () => {
+  it("opens a place's 30-day list, whose back says «Uke 49» (#61)", async () => {
     await show();
     await fireEvent.press(screen.getByTestId('week-place-p2'));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/place/[id]/events', params: { id: 'p2' } });
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/place/[id]/events', params: { id: 'p2', back: 'Uke 49' } });
   });
 
   it('counts a view when it opens (D6)', async () => {

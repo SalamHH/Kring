@@ -39,7 +39,9 @@ type Load =
   | { status: 'error'; message: string };
 
 export default function PlaceEventList() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `back`: the label of the screen that opened the list, when it isn't Hjem (#61).
+  const { id, back: backParam } = useLocalSearchParams<{ id: string; back?: string }>();
+  const backLabel = backParam || t('list.back');
   const router = useRouter();
   const isOpened = useOpened(openedStore);
   const [load, setLoad] = useState<Load>({ status: 'loading' });
@@ -71,7 +73,11 @@ export default function PlaceEventList() {
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const openEvent = (e: EventSummary) =>
-    router.push({ pathname: '/event/[id]', params: { id: e.id, place: id } });
+    router.push({
+      pathname: '/event/[id]',
+      // Hendelse's back returns to this list, so it says the place's name (#61).
+      params: load.status === 'ok' ? { id: e.id, place: id, back: load.place.label } : { id: e.id, place: id },
+    });
 
   const now = new Date();
 
@@ -81,12 +87,12 @@ export default function PlaceEventList() {
         <Pressable
           onPress={back}
           accessibilityRole="button"
-          accessibilityLabel={t('list.back')}
+          accessibilityLabel={backLabel}
           style={({ pressed }) => [styles.back, pressed && styles.pressed]}
           testID="list-back"
         >
           <Ionicons name="chevron-back" size={20} color={color.accentStrong} />
-          <Text maxFontSizeMultiplier={MAX_SCALE.body} style={styles.backText}>{t('list.back')}</Text>
+          <Text maxFontSizeMultiplier={MAX_SCALE.body} style={styles.backText}>{backLabel}</Text>
         </Pressable>
         {load.status === 'ok' ? (
           <Pressable

@@ -17,10 +17,11 @@ jest.mock('react-native-safe-area-context', () => {
 });
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+const mockParams = { current: { id: 'p1' } as { id: string; back?: string } };
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual('react');
   return {
-    useLocalSearchParams: () => ({ id: 'p1' }),
+    useLocalSearchParams: () => mockParams.current,
     useRouter: () => ({ push: mockPush, back: mockBack, canGoBack: () => true, replace: jest.fn() }),
     useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
   };
@@ -95,6 +96,7 @@ async function show() {
 }
 
 beforeEach(() => {
+  mockParams.current = { id: 'p1' };
   jest.useFakeTimers({ now: NOW });
   jest.clearAllMocks();
   mockStore.current = new OpenedStore({ read: () => null, write: () => {}, remove: () => {} }, () => NOW.getTime());
@@ -153,16 +155,29 @@ describe('Siste 30 dager for a place', () => {
     expect(screen.queryByTestId('list-municipality')).not.toBeOnTheScreen();
   });
 
-  it('opens Hendelse with the place, «Endre» and the way back', async () => {
+  it("opens Hendelse with the place and its name for Hendelse's back (#61), «Endre» and the way back", async () => {
     await show();
     await fireEvent.press(screen.getByTestId('row-e4'));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/event/[id]', params: { id: 'e4', place: 'p1' } });
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/event/[id]', params: { id: 'e4', place: 'p1', back: 'Hjemme' } });
     await fireEvent.press(screen.getByTestId('row-b1'));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/event/[id]', params: { id: 'b1', place: 'p1' } });
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/event/[id]', params: { id: 'b1', place: 'p1', back: 'Hjemme' } });
     await fireEvent.press(screen.getByRole('button', { name: 'Endre Hjemme' }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/place/[id]', params: { id: 'p1' } });
     await fireEvent.press(screen.getByTestId('list-back'));
     expect(mockBack).toHaveBeenCalled();
+  });
+
+  it('says «Dine steder» on its back when opened from Hjem (#61)', async () => {
+    await show();
+    expect(screen.getByTestId('list-back')).toHaveTextContent('Dine steder', { exact: false });
+    expect(screen.getByRole('button', { name: 'Dine steder' })).toBeOnTheScreen();
+  });
+
+  it('names the week on its back when opened from the week screen (#61)', async () => {
+    mockParams.current = { id: 'p1', back: 'Uke 49' };
+    await show();
+    expect(screen.getByTestId('list-back')).toHaveTextContent('Uke 49', { exact: false });
+    expect(screen.getByRole('button', { name: 'Uke 49' })).toBeOnTheScreen();
   });
 
   it('can try again when the list fails to load', async () => {

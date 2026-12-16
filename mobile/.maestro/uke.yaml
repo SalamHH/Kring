@@ -47,6 +47,10 @@ name: Ukesammendrag – kortet på Hjem, uken og stedets liste
     timeout: 10000
 - assertVisible: "E2E uke"
 - assertVisible: ".*2 hendelser innenfor 1 km, 1 alvorlig\\. Trafikk og planlagte kontroller er skjult\\."
+# The list's back names the week it returns to (#61)
+- assertVisible:
+    id: "list-back"
+    text: "Uke \\d+"
 - tapOn:
     id: "list-back"
 - extendedWaitUntil:
