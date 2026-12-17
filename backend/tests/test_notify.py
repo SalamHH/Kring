@@ -268,6 +268,97 @@ async def test_updates_and_later_placements_never_push(env: Env) -> None:
     assert env.expo.messages == []
 
 
+# --- an update that makes an incident severe (M2 D18, #60) ---------------------------------
+
+
+async def upgrade(env: Env, eid: str, at: datetime) -> None:
+    """What the ingestor does when an update makes a handled event severe (tested in
+    test_ingestor.py): severity, upgraded_at, and notified_at cleared."""
+    await env.db.execute(
+        text("UPDATE events SET severity = 'severe', upgraded_at = :at, notified_at = NULL WHERE id = :e"),
+        {"e": eid, "at": at},
+    )
+
+
+async def test_an_incident_that_becomes_severe_is_pushed_as_an_update(env: Env) -> None:
+    device = await env.device()
+    pid = await env.place(device, label="Hjemme")
+    eid = await env.event(category="Ro og orden", severity="normal", distance=310)
+    assert (await env.run()).planned == 0  # normal when first stored
+    env.now += timedelta(hours=2)
+    await upgrade(env, eid, env.now - timedelta(minutes=1))
+    res = await env.run()
+    assert (res.events, res.planned, res.sent) == (1, 1, 1)
+    [m] = env.expo.messages
+    assert m["title"] == "Oppdatering: Ro og orden ca. 300 m fra Hjemme"
+    assert m["data"] == {"event_id": eid, "place_id": str(pid)}
+    assert (await env.run()).events == 0  # handled again
+
+
+async def test_severe_normal_severe_pushes_once(env: Env) -> None:
+    device = await env.device()
+    await env.place(device)
+    eid = await env.event(severity="normal")
+    await env.run()
+    await upgrade(env, eid, env.now)
+    assert (await env.run()).planned == 1
+    await env.db.execute(text("UPDATE events SET severity = 'normal' WHERE id = :e"), {"e": eid})
+    env.now += timedelta(minutes=20)
+    await upgrade(env, eid, env.now)
+    res = await env.run()
+    assert res.events == 1 and res.planned == 0 and res.skipped == {"already pushed": 1}
+    assert len(env.expo.messages) == 1
+
+
+async def test_an_upgrade_of_an_already_pushed_incident_does_not_push_again(env: Env) -> None:
+    device = await env.device()
+    await env.place(device)
+    eid = await env.event()  # severe from the start: pushed
+    assert (await env.run()).planned == 1
+    await env.db.execute(text("UPDATE events SET severity = 'normal' WHERE id = :e"), {"e": eid})
+    await upgrade(env, eid, env.now)
+    res = await env.run()
+    assert res.planned == 0 and res.skipped == {"already pushed": 1}
+
+
+@pytest.mark.parametrize(("age_min", "pushed"), [(180, True), (181, False)])
+async def test_first_message_age_at_upgrade(env: Env, age_min: int, pushed: bool) -> None:
+    device = await env.device()
+    await env.place(device)
+    eid = await env.event(severity="normal")
+    await env.run()
+    first = env.now - timedelta(minutes=2)
+    env.now = first + timedelta(minutes=age_min)
+    await upgrade(env, eid, env.now)
+    res = await env.run()
+    assert (res.planned == 1) == pushed
+    if not pushed:
+        assert res.skipped == {"too old at detection": 1}
+
+
+async def test_an_upgrade_the_notifier_sees_late_is_not_pushed(env: Env) -> None:
+    device = await env.device()
+    await env.place(device)
+    eid = await env.event(severity="normal")
+    await env.run()
+    await upgrade(env, eid, env.now)
+    env.now += timedelta(minutes=11)
+    res = await env.run()
+    assert res.events == 1 and res.late == 1 and res.planned == 0
+
+
+async def test_an_upgrade_counts_toward_the_daily_limit(env: Env) -> None:
+    device = await env.device()
+    await env.place(device)
+    eid = await env.event(severity="normal")
+    for minute in range(3):
+        await env.event(first=env.now - timedelta(minutes=minute + 1))
+    assert (await env.run()).planned == 3
+    await upgrade(env, eid, env.now)
+    res = await env.run()
+    assert res.planned == 0 and res.skipped == {"daily limit": 1}
+
+
 async def test_events_stored_before_the_push_migration_are_never_pushed(env: Env) -> None:
     device = await env.device()
     await env.place(device)
@@ -708,6 +799,10 @@ def test_push_title() -> None:
         push_title(category="Brann", distance_m=148, place_label_text="Hjemme")
         == "Brann ca. 150 m fra Hjemme"
     )
+    assert (
+        push_title(category="Vold", distance_m=310, place_label_text="Hjemme", update=True)
+        == "Oppdatering: Vold ca. 300 m fra Hjemme"
+    )
 
 
 # --- the rules as a pure function ----------------------------------------------------------
@@ -717,7 +812,7 @@ def facts(**kw: Any) -> Facts:
     base: dict[str, Any] = {
         "severe": True,
         "first_message_at": oslo(16, 12),
-        "ingested_at": oslo(16, 12, 2),
+        "detected_at": oslo(16, 12, 2),
         "window": {"all": True},
         "tz": "Europe/Oslo",
         "pushes_today": 0,
@@ -732,8 +827,10 @@ def test_why_not() -> None:
     assert why_not(facts(severe=False)) == "not severe"
     assert why_not(facts(pushes_today=2)) is None
     assert why_not(facts(pushes_today=3)) == "daily limit"
-    assert why_not(facts(ingested_at=oslo(16, 12, 30))) is None
-    assert why_not(facts(ingested_at=oslo(16, 12, 30, 1))) == "too old at detection"
+    assert why_not(facts(detected_at=oslo(16, 12, 30))) is None
+    assert why_not(facts(detected_at=oslo(16, 12, 30, 1))) == "too old at detection"
+    assert why_not(facts(detected_at=oslo(16, 15)), max_age_min=180) is None
+    assert why_not(facts(detected_at=oslo(16, 15, 0, 1)), max_age_min=180) == "too old at detection"
 
 
 def test_in_window_across_dst() -> None:

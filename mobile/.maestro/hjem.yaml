@@ -16,9 +16,11 @@ name: Hjem – statusrader, «N ny» og varsel fra distriktet
     element: "E2E 1 km, Kikut · 1 km · hele døgnet, 2 ny"
     direction: UP
 # The swipe row: the newest incident first, «Ny», then e2e-gate2 and «Se alle».
-- assertVisible: "1 av 3\\. Innbrudd · Kikutstua, Gatenivå, ca\\. 700 m unna, \\d\\d:\\d\\d, ny"
+- assertVisible: "1 av 3\\. Innbrudd · Kikutstua, Gatenivå, ca\\. 700 m unna, (i går )?\\d\\d:\\d\\d, ny"
 - scrollUntilVisible:
-    element: ".*1 hendelse er bare oppgitt med bydel eller kommune og vises ikke i et så lite område\\."
+    # Any count: Oslo incidents placed only by municipality, which real ones from a local poller
+    # add to, count here too. The exact count and «hendelse»/«hendelser» are in jest.
+    element: ".*\\d+ hendelser? er bare oppgitt med bydel eller kommune og vises ikke i et så lite område\\."
     direction: DOWN
 - assertVisible: "Se hendelser ved E2E liten siste 30 dager"
 - scrollUntilVisible:
@@ -34,7 +36,7 @@ name: Hjem – statusrader, «N ny» og varsel fra distriktet
 
 # The district notice (D2) is listed once and opens
 - scrollUntilVisible:
-    element: "Fra politidistriktet: Savnet · Oslo politidistrikt, \\d\\d:\\d\\d"
+    element: "Fra politidistriktet: Savnet · Oslo politidistrikt, (i går )?\\d\\d:\\d\\d"
     direction: DOWN
 - tapOn: "Fra politidistriktet: Savnet · Oslo politidistrikt, .*"
 - extendedWaitUntil:
@@ -58,13 +60,16 @@ name: Hjem – statusrader, «N ny» og varsel fra distriktet
 - tapOn:
     id: "event-back"
 - assertVisible: "E2E 1 km, Kikut · 1 km · hele døgnet, 1 ny"
-- assertVisible: "1 av 3\\. Innbrudd · Kikutstua, Gatenivå, ca\\. 700 m unna, \\d\\d:\\d\\d"
+- assertVisible: "1 av 3\\. Innbrudd · Kikutstua, Gatenivå, ca\\. 700 m unna, (i går )?\\d\\d:\\d\\d"
 
 # … also after the app restarts (the opened list is a file on the device)
 - runFlow: open-dev-build.yaml
-- extendedWaitUntil:
-    visible: "E2E 1 km, Kikut · 1 km · hele døgnet, 1 ny"
+# Hjem opens at the top, and the device's other places may push the card below the fold.
+- scrollUntilVisible:
+    element: "E2E 1 km, Kikut · 1 km · hele døgnet, 1 ny"
+    direction: DOWN
     timeout: 15000
+    centerElement: true
 - assertNotVisible: "E2E 1 km, Kikut · 1 km · hele døgnet, 2 ny"
 
 - runFlow: hjem-cleanup.yaml

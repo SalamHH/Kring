@@ -56,7 +56,7 @@ name: Sveip og siste 30 dager – hendelsene ved et sted
 - assertVisible: ".*2 hendelser innenfor 1 km, ingen alvorlige\\. Trafikk og planlagte kontroller er skjult\\."
 - assertVisible: "Siste 7 dager"
 # Newest first; the opened one has no «ny».
-- assertVisible: "Innbrudd · Kikutstua, Gatenivå, ca\\. 700 m unna, i dag \\d\\d:\\d\\d, ny"
+- assertVisible: "Innbrudd · Kikutstua, Gatenivå, ca\\. 700 m unna, i (dag|går) \\d\\d:\\d\\d, ny"
 - assertVisible:
     text: "Tyveri · Kikutveien, Gatenivå, ca\\. 650 m unna, i (dag|går) \\d\\d:\\d\\d"
     below: "Innbrudd · Kikutstua, .*"
@@ -68,19 +68,26 @@ name: Sveip og siste 30 dager – hendelsene ved et sted
     direction: DOWN
     centerElement: true
 
-# A row opens Hendelse, and back comes to the list
+# A row opens Hendelse, whose back names the list's place and comes to the list (#61)
 - tapOn: "Innbrudd · Nordmarka, Bydel, .*"
 - extendedWaitUntil:
     visible:
       id: "event-title"
       text: "Innbrudd · Nordmarka"
     timeout: 10000
+- assertVisible:
+    id: "event-back"
+    text: "E2E 1 km"
 - tapOn:
     id: "event-back"
 - extendedWaitUntil:
     visible:
       id: "list-summary"
     timeout: 10000
+# From Hjem, the list's back says «Dine steder»
+- assertVisible:
+    id: "list-back"
+    text: "Dine steder"
 - tapOn:
     id: "list-back"
 - extendedWaitUntil:

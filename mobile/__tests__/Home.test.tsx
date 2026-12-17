@@ -244,12 +244,13 @@ describe('Hjem', () => {
     expect(screen.queryByTestId('new-p1')).not.toBeOnTheScreen();
   });
 
-  it('opens the incident with its place, and the place settings from the card', async () => {
+  it("opens the incident with its place, and the place's 30-day list from the card's head (D17)", async () => {
     await show();
     await fireEvent.press(screen.getByTestId('incident-e1'));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/event/[id]', params: { id: 'e1', place: 'p1' } });
+    expect(screen.getByTestId('place-head-p2')).toHaveProp('accessibilityHint', 'Åpner hendelsene ved stedet de siste 30 dagene');
     await fireEvent.press(screen.getByTestId('place-head-p2'));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/place/[id]', params: { id: 'p2' } });
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/place/[id]/events', params: { id: 'p2' } });
     await fireEvent.press(screen.getByTestId('add-place'));
     expect(mockPush).toHaveBeenLastCalledWith('/place/new');
   });

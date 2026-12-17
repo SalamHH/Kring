@@ -25,7 +25,7 @@ jest.mock('react-native-safe-area-context', () => {
   return { SafeAreaView: View };
 });
 const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) };
-const mockParams = { current: {} as { id: string; place?: string } };
+const mockParams = { current: {} as { id: string; place?: string; back?: string } };
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams.current,
@@ -99,7 +99,7 @@ const NOTICE: EventDetail = {
   for_place: null,
 };
 
-async function show(params: { id: string; place?: string }) {
+async function show(params: { id: string; place?: string; back?: string }) {
   mockParams.current = params;
   await render(<EventScreen />);
   await act(async () => {});
@@ -244,11 +244,21 @@ describe('Hendelse', () => {
 
   it('goes back to Hjem, also when opened from a push at launch', async () => {
     await show({ id: '26rj6c', place: 'p1' });
+    expect(screen.getByTestId('event-back')).toHaveTextContent('Dine steder', { exact: false });
     await fireEvent.press(screen.getByTestId('event-back'));
     expect(mockRouter.back).toHaveBeenCalled();
     mockRouter.canGoBack.mockReturnValue(false);
     await fireEvent.press(screen.getByTestId('event-back'));
     expect(mockRouter.replace).toHaveBeenCalledWith('/');
+  });
+
+  it("names the place's list when opened from it (#61)", async () => {
+    mockRouter.canGoBack.mockReturnValue(true);
+    await show({ id: '26rj6c', place: 'p1', back: 'Hjemme' });
+    expect(screen.getByTestId('event-back')).toHaveTextContent('Hjemme', { exact: false });
+    expect(screen.getByRole('button', { name: 'Hjemme' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('event-back'));
+    expect(mockRouter.back).toHaveBeenCalled();
   });
 });
 

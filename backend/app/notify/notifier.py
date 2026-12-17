@@ -17,14 +17,20 @@
      event. The place's own `push` switch must be on too.
    - An event first seen more than `push_late_after_s` after it was stored (the worker died between
      ingest and notify) is marked handled without a push (decided 2026-11-14).
+   - An upgrade (D18, #60): when a thread update makes a handled event severe, the ingestor sets
+     `upgraded_at` and clears `notified_at`, so the event comes back here. «Detection» is then
+     `upgraded_at`, the first message may be up to `push_upgrade_max_age_min` (3 hours) old, and
+     the title starts «Oppdatering: ». The other rules apply as before. A place, and a device, never
+     gets a second push for an event, so severe → normal → severe pushes at most once.
 2. **Deliver**: send to Expo in batches of ≤ 100, and record each ticket on its row (`sent` with the
    ticket id, or `error:<code>`). In dry run, log instead (`dry_run`). A token Expo reports as
    DeviceNotRegistered is set to NULL.
 3. **Receipts**: rows `sent` more than 15 minutes ago get their receipt (`ok` or `error:<code>`).
    A receipt still missing after a day is `receipt_missing`.
 
-Events placed or improved later (a thread update, the step 1 command) are never pushed: they were
-already handled when first stored. Updates never re-push.
+Events placed or improved later (a thread update, the step 1 command) are not pushed: they were
+already handled when first stored. The one exception is an update that makes the event severe
+(decided 2026-12-16, D18).
 """
 
 from __future__ import annotations
@@ -147,7 +153,8 @@ class Notifier:
         pending = (
             await conn.execute(
                 text("""
-                    SELECT id, scope, category, severity, first_message_at, ingested_at, is_active,
+                    SELECT id, scope, category, severity, first_message_at, ingested_at, upgraded_at,
+                           is_active,
                            precision_tier, geocode_method, geocode_match, area, municipality, district
                     FROM events WHERE notified_at IS NULL
                     ORDER BY ingested_at NULLS FIRST, id
@@ -159,7 +166,8 @@ class Notifier:
         late = timedelta(seconds=self.settings.push_late_after_s)
         for e in pending:
             res.events += 1
-            if e.ingested_at is None or now - e.ingested_at > late:
+            detected = e.upgraded_at or e.ingested_at
+            if detected is None or now - detected > late:
                 res.late += 1
             elif e.scope == "distrikt":
                 outgoing += await self._plan_district(conn, e, now, res)
@@ -190,7 +198,7 @@ class Notifier:
         return Facts(
             severe=e.severity == "severe",
             first_message_at=e.first_message_at,
-            ingested_at=e.ingested_at,
+            detected_at=e.upgraded_at or e.ingested_at,
             window=_window(place.time_window),
             tz=tz,
             pushes_today=pushes_today,
@@ -198,10 +206,10 @@ class Notifier:
             has_token=bool(token),
         )
 
-    def _why_not(self, f: Facts) -> str | None:
-        return why_not(
-            f, max_age_min=self.settings.push_max_age_min, daily_limit=self.settings.push_daily_limit
-        )
+    def _why_not(self, f: Facts, *, upgrade: bool) -> str | None:
+        s = self.settings
+        max_age = s.push_upgrade_max_age_min if upgrade else s.push_max_age_min
+        return why_not(f, max_age_min=max_age, daily_limit=s.push_daily_limit)
 
     async def _insert(self, conn: AsyncConnection, place_id: Any, event_id: str, now: datetime) -> int | None:
         row = (
@@ -247,7 +255,12 @@ class Notifier:
                 now,
                 res,
                 lambda p: (
-                    push_title(category=e.category, distance_m=p.distance_m, place_label_text=p.label),
+                    push_title(
+                        category=e.category,
+                        distance_m=p.distance_m,
+                        place_label_text=p.label,
+                        update=e.upgraded_at is not None,
+                    ),
                     body,
                 ),
             )
@@ -292,7 +305,7 @@ class Notifier:
             return None
         for p in places:
             facts = self._facts(e, p, d.tz, d.push_token, await self._pushes_today(conn, p.id, now, d.tz))
-            reason = self._why_not(facts)
+            reason = self._why_not(facts, upgrade=e.upgraded_at is not None)
             if reason:
                 res.skip(reason)
                 continue

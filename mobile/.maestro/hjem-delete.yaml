@@ -1,4 +1,4 @@
-# Helper: deletes the place named ${LABEL} at ${PLACE} (Kikut if not given) through Endre sted.
+# Helper: deletes the place named ${LABEL} at ${PLACE} (Kikut if not given) through its list and Endre sted.
 appId: no.kring.app
 tags:
   - helper
@@ -7,7 +7,10 @@ tags:
     element: "${LABEL}, ${typeof PLACE === 'undefined' ? 'Kikut' : PLACE} · .*"
     direction: DOWN
     centerElement: true
+# Hjem → the place's 30-day list (D17) → «Endre»
 - tapOn: "${LABEL}, ${typeof PLACE === 'undefined' ? 'Kikut' : PLACE} · .*"
+- tapOn:
+    id: "list-edit"
 - assertVisible: "Endre sted"
 - scrollUntilVisible:
     element:

@@ -212,7 +212,8 @@ export function PlaceEditor({ place, highlight }: PlaceEditorProps) {
           setSaveError(null);
           try {
             await session.call((api) => api.deletePlace(place.id));
-            router.back();
+            // To Hjem, not back: the screen before may be the deleted place's own list (D17).
+            router.dismissTo('/');
           } catch (e) {
             setSaveError(errorText(e));
             setBusy(null);

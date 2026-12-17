@@ -71,7 +71,9 @@ async function load(id: string, placeId: string | undefined): Promise<{ event: E
 }
 
 export default function EventScreen() {
-  const { id, place: placeId } = useLocalSearchParams<{ id: string; place?: string }>();
+  // `back`: the label of the screen that opened Hendelse, when it isn't Hjem (#61).
+  const { id, place: placeId, back: backParam } = useLocalSearchParams<{ id: string; place?: string; back?: string }>();
+  const backLabel = backParam || t('event.back');
   const router = useRouter();
   const [state, setState] = useState<Load>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -103,13 +105,13 @@ export default function EventScreen() {
       <Pressable
         onPress={back}
         accessibilityRole="button"
-        accessibilityLabel={t('event.back')}
+        accessibilityLabel={backLabel}
         style={({ pressed }) => [styles.back, pressed && styles.pressed]}
         testID="event-back"
       >
         <Ionicons name="chevron-back" size={20} color={color.accentStrong} />
         <Text maxFontSizeMultiplier={MAX_SCALE.body} style={styles.backText}>
-          {t('event.back')}
+          {backLabel}
         </Text>
       </Pressable>
       <ScrollView contentContainerStyle={styles.content} testID="event-scroll">

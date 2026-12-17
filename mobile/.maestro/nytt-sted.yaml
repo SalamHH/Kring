@@ -83,8 +83,17 @@ name: Nytt sted – lage, endre og slette et sted
     centerElement: true
 - assertVisible: ".*Grensen 10 · 1 km · hverdager 07–17.*"
 
-# Drag the radius slider to the left: below 1 km the small-radius note shows (F3)
+# Tapping the place on Hjem opens its own screen, the 30-day list (D17)
 - tapOn: ".*E2E Grensen.*"
+- extendedWaitUntil:
+    visible:
+      id: "list-summary"
+    timeout: 10000
+- assertVisible: "Grensen 10 · 1 km · hverdager 07–17"
+
+# «Endre», then drag the radius slider to the left: below 1 km the small-radius note shows (F3)
+- tapOn:
+    id: "list-edit"
 - assertVisible: "Endre sted"
 - assertVisible: ".*Grensen 10.*Valgt.*"
 - scrollUntilVisible:
@@ -100,14 +109,22 @@ name: Nytt sted – lage, endre og slette et sted
     id: "small-radius-note"
 - tapOn:
     id: "save"
+# Saving returns to the list, which shows the new radius; Hjem shows it too
+- extendedWaitUntil:
+    visible: "Grensen 10 · [3-9]00 m · hverdager 07–17"
+    timeout: 10000
+- tapOn:
+    id: "list-back"
 - scrollUntilVisible:
     element: ".*Grensen 10 · [3-9]00 m · hverdager 07–17.*"
     direction: DOWN
     timeout: 15000
     centerElement: true
 
-# A swipe from the left edge closes Endre sted too, and changes nothing (#56)
+# A swipe from the left edge closes Endre sted too, back to the list, and changes nothing (#56)
 - tapOn: ".*E2E Grensen.*"
+- tapOn:
+    id: "list-edit"
 - assertVisible: "Endre sted"
 - swipe:
     start: "1%, 50%"
@@ -116,10 +133,13 @@ name: Nytt sted – lage, endre og slette et sted
 - extendedWaitUntil:
     notVisible: "Endre sted"
     timeout: 5000
-- assertVisible: ".*Grensen 10 · [3-9]00 m · hverdager 07–17.*"
+- assertVisible:
+    id: "list-summary"
+- assertVisible: "Grensen 10 · [3-9]00 m · hverdager 07–17"
 
-# Delete, with confirmation
-- tapOn: ".*E2E Grensen.*"
+# Delete, with confirmation; it returns to Hjem, not to the deleted place's list (D17)
+- tapOn:
+    id: "list-edit"
 - scrollUntilVisible:
     element:
       id: "delete"
@@ -131,3 +151,7 @@ name: Nytt sted – lage, endre og slette et sted
 - extendedWaitUntil:
     notVisible: ".*E2E Grensen.*"
     timeout: 10000
+- assertVisible:
+    id: "add-place"
+- assertNotVisible:
+    id: "list-summary"
